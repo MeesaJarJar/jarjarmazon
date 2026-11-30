@@ -1,0 +1,933 @@
+import { pickSite } from './sites';
+import {
+  ATTRIBUTE_FILTER_CLASS,
+  BAR_ID,
+  FILTER_CLASS,
+  HIDE_SPONSORED_CLASS,
+  type BarElements,
+  createBar,
+  getBarElements,
+  updateBarCount,
+} from './bar';
+import {
+  discountPercent,
+  effectivePrice,
+  emptyFilters,
+  hasActiveFilters,
+  matchesFilters,
+  parseCount,
+  parsePrice,
+  sortHits,
+  type AttributeFilterState,
+  type SortOption,
+} from './filters';
+import { HiddenItems } from './hidden';
+import { ProductMemory } from './memory';
+import {
+  PANEL_ID,
+  type PanelElements,
+  createPanel,
+  getPanel,
+  renderHits,
+  setPanelOpen,
+  setPanelStatus,
+} from './panel';
+import { DEFAULT_PREFS, loadPrefs, savePrefs, type Prefs } from './prefs';
+import { fetchScanPages, type ProductHit } from './scan-pages';
+import type { SiteAdapter } from './types';
+
+const SCAN_DEBOUNCE_MS = 150;
+const MAX_UI_PAGES = 10;
+const DEFAULT_PAGES = 3;
+
+function formatPrice(value: number): string {
+  return `$${value.toFixed(2)}`;
+}
+
+function start(): void {
+  const memory = new ProductMemory();
+  const hidden = new HiddenItems();
+  const currentUrl = new URL(window.location.href);
+  const picked = pickSite(currentUrl);
+
+  if (!picked) {
+    return;
+  }
+
+  const site: SiteAdapter = picked;
+
+  if (site.isProductPage(currentUrl) && !site.isBotCheck(document)) {
+    site.recordProductVisit(memory);
+    memory.flush();
+    return;
+  }
+
+  if (!site.isSearchPage(currentUrl) || site.isBotCheck(document)) {
+    return;
+  }
+
+  const initialPrefs = loadPrefs();
+  const seenAtStart = memory.snapshot();
+  const recordedAsins = new Set<string>();
+  const scannedAsins = new Set<string>();
+  let lastHits: ProductHit[] = [];
+  let lastRawHits: ProductHit[] = [];
+  let lastPages = 0;
+  let lastErrorCount = 0;
+  let filterEnabled = initialPrefs.coupon;
+  let showSponsored = initialPrefs.showSponsored;
+  let hideSeen = initialPrefs.hideSeen;
+  let sort: SortOption = initialPrefs.sort;
+  let attrFilters: AttributeFilterState = emptyFilters();
+  let attrTimer: number | undefined;
+  let scanTimer: number | undefined;
+  let observer: MutationObserver | null = null;
+  let observedRoot: HTMLElement | null = null;
+  let scanAbort: AbortController | null = null;
+  const boundBars = new WeakSet<HTMLElement>();
+  const boundPanels = new WeakSet<HTMLElement>();
+
+  function getResultsRoot(): HTMLElement {
+    return site.observeRoot();
+  }
+
+  function syncActiveInputs(bar: BarElements): void {
+    const standard = [
+      bar.priceMin,
+      bar.priceMax,
+      bar.weightMin,
+      bar.weightMax,
+      bar.brand,
+      bar.hideSellers,
+      bar.title,
+      bar.exclude,
+      bar.minRatings,
+      bar.minStars,
+      bar.minDiscount,
+    ];
+
+    for (const input of standard) {
+      input.classList.toggle('jjm-input--active', input.value.trim() !== '');
+    }
+
+    bar.pages.classList.toggle(
+      'jjm-input--active',
+      bar.pages.value.trim() !== DEFAULT_PREFS.pages,
+    );
+    bar.sort.classList.toggle('jjm-input--active', bar.sort.value !== 'default');
+  }
+
+  function applyState(bar: BarElements | null): void {
+    document.documentElement.classList.toggle(FILTER_CLASS, filterEnabled);
+    document.documentElement.classList.toggle(HIDE_SPONSORED_CLASS, !showSponsored);
+    if (bar) {
+      bar.checkbox.checked = filterEnabled;
+      bar.showSponsored.checked = showSponsored;
+      bar.hideSeen.checked = hideSeen;
+      bar.sort.value = sort;
+      syncActiveInputs(bar);
+    }
+  }
+
+  function applyPrefsToBar(bar: BarElements, prefs: Prefs): void {
+    bar.priceMin.value = prefs.priceMin;
+    bar.priceMax.value = prefs.priceMax;
+    bar.weightMin.value = prefs.weightMin;
+    bar.weightMax.value = prefs.weightMax;
+    bar.brand.value = prefs.brand;
+    bar.hideSellers.value = prefs.hideSellers;
+    bar.title.value = prefs.titleIncludes;
+    bar.exclude.value = prefs.exclude;
+    bar.minRatings.value = prefs.minRatings;
+    bar.minStars.value = prefs.minStars;
+    bar.minDiscount.value = prefs.minDiscount;
+    bar.hideSeen.checked = prefs.hideSeen;
+    bar.sort.value = prefs.sort;
+    bar.pages.value = prefs.pages;
+  }
+
+  function readPrefs(bar: BarElements): Prefs {
+    return {
+      coupon: bar.checkbox.checked,
+      showSponsored: bar.showSponsored.checked,
+      hideSeen: bar.hideSeen.checked,
+      sort: bar.sort.value as SortOption,
+      priceMin: bar.priceMin.value,
+      priceMax: bar.priceMax.value,
+      weightMin: bar.weightMin.value,
+      weightMax: bar.weightMax.value,
+      brand: bar.brand.value,
+      hideSellers: bar.hideSellers.value,
+      titleIncludes: bar.title.value,
+      exclude: bar.exclude.value,
+      minRatings: bar.minRatings.value,
+      minStars: bar.minStars.value,
+      minDiscount: bar.minDiscount.value,
+      pages: bar.pages.value,
+    };
+  }
+
+  function readAttributeFilters(bar: BarElements): AttributeFilterState {
+    const num = (input: HTMLInputElement): number | null => {
+      const value = Number.parseFloat(input.value);
+      return Number.isFinite(value) ? value : null;
+    };
+
+    const stars = num(bar.minStars);
+
+    return {
+      priceMin: num(bar.priceMin),
+      priceMax: num(bar.priceMax),
+      weightMin: num(bar.weightMin),
+      weightMax: num(bar.weightMax),
+      brand: bar.brand.value.trim(),
+      hideSellers: bar.hideSellers.value.trim(),
+      titleIncludes: bar.title.value.trim(),
+      exclude: bar.exclude.value.trim(),
+      minRatings: num(bar.minRatings),
+      minStars: stars === null ? null : Math.min(5, Math.max(0, stars)),
+      minDiscount: num(bar.minDiscount),
+    };
+  }
+
+  function numberOrNull(value: string | undefined): number | null {
+    if (!value) {
+      return null;
+    }
+    const parsed = Number.parseFloat(value);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+
+  function applyAttributeFilters(): void {
+    const active = hasActiveFilters(attrFilters);
+    document.documentElement.classList.toggle(ATTRIBUTE_FILTER_CLASS, active || hideSeen);
+
+    for (const card of site.collectCards(document)) {
+      const asin = site.cardId(card);
+      const seen = seenAtStart.has(asin);
+      const isHidden = hidden.has(asin);
+      card.dataset.jjmSeen = seen ? '1' : '0';
+      card.dataset.jjmHidden = isHidden ? '1' : '0';
+
+      const hiddenByAttrs =
+        active &&
+        !matchesFilters(
+          {
+            price: numberOrNull(card.dataset.jjmPrice),
+            effective: numberOrNull(card.dataset.jjmEffective),
+            listPrice: numberOrNull(card.dataset.jjmList),
+            rating: numberOrNull(card.dataset.jjmRating),
+            ratings: numberOrNull(card.dataset.jjmRatings),
+            discount: numberOrNull(card.dataset.jjmDiscount),
+            weightMin: numberOrNull(card.dataset.jjmWeightMin),
+            weightMax: numberOrNull(card.dataset.jjmWeightMax),
+            seller: card.dataset.jjmSeller ?? '',
+            brand: card.dataset.jjmBrand ?? '',
+            title: card.dataset.jjmTitle ?? '',
+          },
+          attrFilters,
+        );
+
+      const hide = isHidden || hiddenByAttrs || (hideSeen && seen);
+      card.dataset.jjmHide = hide ? '1' : '0';
+
+      const slot = site.slotOf(card);
+      if (slot) {
+        slot.dataset.jjmHide = hide ? '1' : '0';
+      }
+    }
+  }
+
+  /**
+   * Uses CSS `order` rather than moving DOM nodes, so Amazon's React handlers
+   * stay attached. Only applies when the results grid is a flat list of cards;
+   * mixed widget sections are left untouched.
+   */
+  function applySort(): void {
+    const units = site.sortUnits();
+    if (!units) {
+      return;
+    }
+
+    if (sort === 'default' || units.length === 0) {
+      for (const unit of units) {
+        unit.style.order = '';
+      }
+      return;
+    }
+
+    const value = (card: HTMLElement): number | null => {
+      if (sort === 'rating') {
+        return numberOrNull(card.dataset.jjmRating);
+      }
+      if (sort === 'discount') {
+        const list = numberOrNull(card.dataset.jjmList);
+        const price =
+          numberOrNull(card.dataset.jjmEffective) ?? numberOrNull(card.dataset.jjmPrice);
+        if (list === null || price === null || list <= 0 || price >= list) {
+          return null;
+        }
+        return (list - price) / list;
+      }
+      return numberOrNull(card.dataset.jjmEffective) ?? numberOrNull(card.dataset.jjmPrice);
+    };
+
+    const direction = sort === 'price-asc' ? 1 : -1;
+    const sorted = [...units].sort((a, b) => {
+      const left = value(a);
+      const right = value(b);
+
+      if (left === null && right === null) {
+        return 0;
+      }
+      if (left === null) {
+        return 1;
+      }
+      if (right === null) {
+        return -1;
+      }
+
+      return (left - right) * direction;
+    });
+
+    sorted.forEach((card, index) => {
+      card.style.order = String(index + 1);
+    });
+  }
+
+  function recordCard(card: HTMLElement): void {
+    const asin = site.cardId(card);
+    if (!asin || recordedAsins.has(asin) || hidden.has(asin)) {
+      return;
+    }
+    recordedAsins.add(asin);
+
+    memory.record({
+      asin,
+      title: (card.dataset.jjmTitle ?? '').trim() || asin,
+      price: numberOrNull(card.dataset.jjmPrice),
+      effective:
+        numberOrNull(card.dataset.jjmEffective) ?? numberOrNull(card.dataset.jjmPrice),
+    });
+  }
+
+  function recordHit(hit: ProductHit): void {
+    memory.record({
+      asin: hit.asin,
+      title: hit.title,
+      price: hit.priceValue ?? parsePrice(hit.price),
+      effective:
+        hit.effectiveValue !== undefined
+          ? hit.effectiveValue
+          : effectivePrice(hit.price, hit.coupon),
+    });
+  }
+
+  function hideItem(hit: ProductHit): void {
+    hidden.add(hit.asin);
+    refreshPanel();
+    applyAttributeFilters();
+  }
+
+  function unhideItems(): void {
+    hidden.clear();
+    refreshPanel();
+    applyAttributeFilters();
+  }
+
+  function clearSeenMemory(): void {
+    memory.clear();
+    seenAtStart.clear();
+    recordedAsins.clear();
+    scannedAsins.clear();
+    lastHits = decorateHits(lastHits);
+
+    const panel = getPanel(document);
+    if (panel) {
+      renderHits(panel, lastHits, {
+        loadGallery,
+        getCachedGallery: (hit) => galleryResults.get(galleryCacheKey(hit)),
+        onHide: hideItem,
+      });
+    }
+
+    applyAttributeFilters();
+  }
+
+  const galleryCache = new Map<string, Promise<string[]>>();
+  const galleryResults = new Map<string, string[]>();
+
+  function galleryKey(url: string): string {
+    try {
+      const parsed = new URL(url);
+      return `${parsed.origin}${parsed.pathname
+        .replace(/\/il_[^/]+$/, '')
+        .replace(/\/s-l[^/]+$/, '')}`;
+    } catch {
+      return url;
+    }
+  }
+
+  function galleryCacheKey(hit: ProductHit): string {
+    return `${hit.site ?? 'etsy'}:${hit.asin}`;
+  }
+
+  function ebayGalleryImage(img: HTMLImageElement): string {
+    const raw =
+      img.getAttribute('data-defer-load') ||
+      img.getAttribute('data-src') ||
+      img.getAttribute('src') ||
+      '';
+    try {
+      const url = new URL(raw, 'https://www.ebay.com');
+      if (url.protocol !== 'https:' || !/(^|\.)ebayimg\.com$/i.test(url.hostname)) {
+        return '';
+      }
+      url.pathname = url.pathname.replace(/\/s-l\d+\.(jpg|jpeg|webp|png)$/i, '/s-l500.$1');
+      return url.toString();
+    } catch {
+      return '';
+    }
+  }
+
+  /** Fetches the hovered Etsy listing once and extracts its own gallery. */
+  function loadGallery(hit: ProductHit): Promise<string[]> {
+    const cacheKey = galleryCacheKey(hit);
+    const cached = galleryCache.get(cacheKey);
+    if (cached) {
+      return cached;
+    }
+
+    const request = (async () => {
+      try {
+        const base = hit.site === 'ebay' ? `https://www.ebay.com/itm/${hit.asin}/` : `https://www.etsy.com/listing/${hit.asin}/`;
+        const response = await fetch(base, {
+          credentials: 'include',
+          headers: { accept: 'text/html' },
+        });
+        if (!response.ok) {
+          return [];
+        }
+
+        const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
+        const primary = hit.image ? galleryKey(hit.image) : '';
+        const seen = new Set<string>();
+        const urls: string[] = [];
+
+        if (hit.site === 'ebay') {
+          const images = doc.querySelectorAll<HTMLImageElement>(
+            '[data-testid="x-photos"] img, .ux-image-carousel img, .ux-image-grid img',
+          );
+
+          for (const img of images) {
+            const src = ebayGalleryImage(img);
+            if (!src) {
+              continue;
+            }
+            const key = galleryKey(src);
+            if (key === primary || seen.has(key)) {
+              continue;
+            }
+            seen.add(key);
+            urls.push(src);
+            if (urls.length >= 6) {
+              break;
+            }
+          }
+
+          return urls;
+        }
+
+        const shop = hit.shopId ? `/${hit.shopId}/r/il/` : '/r/il/';
+
+        for (const img of doc.querySelectorAll<HTMLImageElement>('img')) {
+          const src = img.getAttribute('src') ?? '';
+          if (!/^https:\/\/i\.etsystatic\.com\//.test(src) || !src.includes(shop)) {
+            continue;
+          }
+          const key = galleryKey(src);
+          if (key === primary || seen.has(key)) {
+            continue;
+          }
+          seen.add(key);
+          urls.push(src);
+          if (urls.length >= 6) {
+            break;
+          }
+        }
+
+        return urls;
+      } catch {
+        return [];
+      }
+    })().then((urls) => {
+      galleryResults.set(cacheKey, urls);
+      return urls;
+    });
+
+    galleryCache.set(cacheKey, request);
+    return request;
+  }
+
+  function decorateHits(hits: ProductHit[]): ProductHit[] {
+    return hits.map((hit) => {
+      const seen = seenAtStart.has(hit.asin);
+      const record = memory.get(hit.asin);
+
+      return {
+        ...hit,
+        seen,
+        lowestSeen:
+          seen && record?.lowest !== null && record?.lowest !== undefined
+            ? formatPrice(record.lowest)
+            : undefined,
+      };
+    });
+  }
+
+  function buildHitPredicate(bar: BarElements): (hit: ProductHit) => boolean {
+    const filterState = readAttributeFilters(bar);
+    const requireCoupon = bar.checkbox.checked;
+    const includeSponsored = bar.showSponsored.checked;
+    const hideSeenNow = bar.hideSeen.checked;
+
+    return (hit) => {
+      if (hidden.has(hit.asin)) {
+        return false;
+      }
+      if (requireCoupon && !hit.hasCoupon) {
+        return false;
+      }
+      if (!includeSponsored && hit.sponsored) {
+        return false;
+      }
+      if (hideSeenNow && (seenAtStart.has(hit.asin) || scannedAsins.has(hit.asin))) {
+        return false;
+      }
+
+      return matchesFilters(
+        {
+          price: hit.priceValue ?? parsePrice(hit.price),
+          effective:
+            hit.effectiveValue !== undefined
+              ? hit.effectiveValue
+              : effectivePrice(hit.price, hit.coupon),
+          listPrice: parsePrice(hit.listPrice),
+          rating: hit.rating ? Number.parseFloat(hit.rating) : null,
+          ratings: parseCount(hit.reviews),
+          discount:
+            hit.discountValue !== undefined
+              ? hit.discountValue
+              : discountPercent(hit.price, hit.listPrice, hit.coupon),
+          weightMin: hit.weightMinKg ?? null,
+          weightMax: hit.weightMaxKg ?? null,
+          seller: hit.seller ?? hit.title,
+          brand: hit.title,
+          title: hit.title,
+        },
+        filterState,
+      );
+    };
+  }
+
+  function dealWords(count: number, requireCoupon: boolean): string {
+    if (requireCoupon) {
+      if (site.id !== 'amazon') {
+        return count === 1 ? 'discounted product' : 'discounted products';
+      }
+      return count === 1 ? 'coupon product' : 'coupon products';
+    }
+    return count === 1 ? 'product' : 'products';
+  }
+
+  function scanStatusText(count: number, pages: number, errors: number): string {
+    const pageWord = pages === 1 ? 'page' : 'pages';
+    const errorNote = errors ? ` · ${errors} page error${errors === 1 ? '' : 's'}` : '';
+    const requireCoupon = getBarElements(document)?.checkbox.checked ?? false;
+
+    return `${pages} ${pageWord} · ${count} ${dealWords(count, requireCoupon)}${errorNote}`;
+  }
+
+  /**
+   * Re-applies the current filters to the raw scan results, so changing a
+   * filter after scanning updates the panel without another scan.
+   */
+  function refreshPanel(): void {
+    if (lastRawHits.length === 0) {
+      return;
+    }
+
+    const bar = getBarElements(document);
+    const panel = getPanel(document);
+    if (!bar || !panel) {
+      return;
+    }
+
+    const filtered = lastRawHits.filter(buildHitPredicate(bar));
+    for (const hit of filtered) {
+      recordHit(hit);
+    }
+
+    lastHits = decorateHits(sortHits(filtered, sort));
+    renderHits(panel, lastHits, {
+      loadGallery,
+      getCachedGallery: (hit) => galleryResults.get(galleryCacheKey(hit)),
+      onHide: hideItem,
+    });
+    setPanelStatus(panel, scanStatusText(filtered.length, lastPages, lastErrorCount));
+  }
+
+  function queueAttributeFilters(bar: BarElements): void {
+    if (attrTimer !== undefined) {
+      window.clearTimeout(attrTimer);
+    }
+
+    attrTimer = window.setTimeout(() => {
+      attrTimer = undefined;
+      attrFilters = readAttributeFilters(bar);
+      applyAttributeFilters();
+      refreshPanel();
+      savePrefs(readPrefs(bar));
+    }, 120);
+  }
+
+  function clampPages(raw: string): number {
+    const parsed = Number.parseInt(raw, 10);
+    if (!Number.isFinite(parsed)) {
+      return DEFAULT_PAGES;
+    }
+    return Math.min(Math.max(1, parsed), MAX_UI_PAGES);
+  }
+
+  function bindPanel(panel: PanelElements): void {
+    if (boundPanels.has(panel.root)) {
+      return;
+    }
+    boundPanels.add(panel.root);
+
+    panel.close.addEventListener('click', () => {
+      scanAbort?.abort();
+      setPanelOpen(panel, false);
+    });
+
+    panel.clear.addEventListener('click', () => {
+      clearSeenMemory();
+      setPanelStatus(panel, 'History cleared');
+    });
+
+    panel.unhide.addEventListener('click', () => {
+      unhideItems();
+    });
+  }
+
+  function ensurePanel(root: HTMLElement, bar: BarElements): PanelElements {
+    let panel = getPanel(document);
+
+    if (!panel) {
+      panel = createPanel(document);
+    }
+
+    if (bar.root.nextElementSibling !== panel.root) {
+      root.insertBefore(panel.root, bar.root.nextSibling);
+    }
+
+    bindPanel(panel);
+    return panel;
+  }
+
+  function bindBar(bar: BarElements): void {
+    if (boundBars.has(bar.root)) {
+      return;
+    }
+    boundBars.add(bar.root);
+
+    bar.checkbox.addEventListener('change', () => {
+      filterEnabled = bar.checkbox.checked;
+      applyState(bar);
+      refreshPanel();
+      savePrefs(readPrefs(bar));
+    });
+
+    bar.showSponsored.addEventListener('change', () => {
+      showSponsored = bar.showSponsored.checked;
+      applyState(bar);
+      refreshPanel();
+      savePrefs(readPrefs(bar));
+    });
+
+    bar.scan.addEventListener('click', () => {
+      void runScan();
+    });
+
+    for (const input of [
+      bar.priceMin,
+      bar.priceMax,
+      bar.weightMin,
+      bar.weightMax,
+      bar.brand,
+      bar.hideSellers,
+      bar.exclude,
+      bar.minRatings,
+      bar.minStars,
+      bar.minDiscount,
+      bar.title,
+    ]) {
+      input.addEventListener('input', () => {
+        syncActiveInputs(bar);
+        queueAttributeFilters(bar);
+      });
+      input.addEventListener('change', () => {
+        syncActiveInputs(bar);
+        queueAttributeFilters(bar);
+      });
+    }
+
+    bar.pages.addEventListener('change', () => {
+      syncActiveInputs(bar);
+      savePrefs(readPrefs(bar));
+    });
+
+    bar.hideSeen.addEventListener('change', () => {
+      hideSeen = bar.hideSeen.checked;
+      applyAttributeFilters();
+      refreshPanel();
+      savePrefs(readPrefs(bar));
+    });
+
+    bar.clearSeen.addEventListener('click', () => {
+      clearSeenMemory();
+      bar.clearSeen.textContent = 'Cleared';
+      window.setTimeout(() => {
+        bar.clearSeen.textContent = 'Clear seen';
+      }, 1200);
+    });
+
+    bar.sort.addEventListener('change', () => {
+      sort = bar.sort.value as SortOption;
+      syncActiveInputs(bar);
+      applySort();
+      refreshPanel();
+      savePrefs(readPrefs(bar));
+    });
+
+    bar.reset.addEventListener('click', () => {
+      filterEnabled = false;
+      showSponsored = false;
+      hideSeen = false;
+      sort = 'default';
+
+      for (const input of [
+        bar.priceMin,
+        bar.priceMax,
+        bar.weightMin,
+        bar.weightMax,
+        bar.brand,
+        bar.hideSellers,
+        bar.title,
+        bar.exclude,
+        bar.minRatings,
+        bar.minStars,
+        bar.minDiscount,
+      ]) {
+        input.value = '';
+      }
+
+      bar.pages.value = DEFAULT_PREFS.pages;
+      bar.sort.value = 'default';
+      attrFilters = emptyFilters();
+      applyState(bar);
+      applyAttributeFilters();
+      applySort();
+      savePrefs(readPrefs(bar));
+      bar.checkbox.focus({ preventScroll: true });
+    });
+  }
+
+  function ensureBar(root: HTMLElement): BarElements {
+    let bar = getBarElements(document);
+
+    if (!bar) {
+      bar = createBar(document, {
+        couponLabel: site.couponLabel,
+        supportsRatings: site.supportsRatings,
+        supportsWeight: site.supportsWeight === true,
+        supportsSellers: site.supportsSellers === true,
+      });
+      applyPrefsToBar(bar, loadPrefs());
+      bindBar(bar);
+      root.prepend(bar.root);
+    } else {
+      bindBar(bar);
+      if (root.firstElementChild !== bar.root) {
+        root.prepend(bar.root);
+      }
+    }
+
+    applyState(bar);
+    return bar;
+  }
+
+  async function runScan(): Promise<void> {
+    if (scanAbort) {
+      scanAbort.abort();
+      return;
+    }
+
+    const root = getResultsRoot();
+    const bar = ensureBar(root);
+    const panel = ensurePanel(root, bar);
+    const pages = clampPages(bar.pages.value);
+
+    bar.pages.value = String(pages);
+    syncActiveInputs(bar);
+    savePrefs(readPrefs(bar));
+    setPanelOpen(panel, true);
+    renderHits(panel, [], {
+      loadGallery,
+      getCachedGallery: (hit) => galleryResults.get(galleryCacheKey(hit)),
+      onHide: hideItem,
+    });
+    setPanelStatus(panel, `Scanning 0/${pages}…`);
+
+    attrFilters = readAttributeFilters(bar);
+    applyAttributeFilters();
+
+    const includeHit = buildHitPredicate(bar);
+
+    scanAbort = new AbortController();
+    bar.scan.textContent = 'Stop';
+    bar.scan.setAttribute('aria-label', 'Stop scanning pages');
+
+    try {
+      const result = await fetchScanPages({
+        site,
+        currentUrl: window.location.href,
+        pages,
+        doc: document,
+        includeHit,
+        signal: scanAbort.signal,
+        onProgress: ({ done, total, hits }) => {
+          setPanelStatus(
+            panel,
+            `Scanning ${done}/${total} · ${hits} product${hits === 1 ? '' : 's'} found`,
+          );
+        },
+      });
+
+      lastRawHits = result.all;
+      lastPages = pages;
+      lastErrorCount = result.errors.length;
+
+      for (const hit of result.hits) {
+        recordHit(hit);
+        scannedAsins.add(hit.asin);
+      }
+
+      lastHits = decorateHits(sortHits(result.hits, sort));
+      renderHits(panel, lastHits, {
+        loadGallery,
+        getCachedGallery: (hit) => galleryResults.get(galleryCacheKey(hit)),
+        onHide: hideItem,
+      });
+      setPanelStatus(panel, scanStatusText(result.hits.length, pages, result.errors.length));
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') {
+        setPanelStatus(panel, 'Scan stopped');
+      } else {
+        setPanelStatus(
+          panel,
+          `Scan failed: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+    } finally {
+      scanAbort = null;
+      bar.scan.textContent = 'Scan';
+      bar.scan.setAttribute('aria-label', 'Scan pages for coupons');
+    }
+  }
+
+  function stop(): void {
+    scanAbort?.abort();
+    scanAbort = null;
+    observer?.disconnect();
+    observer = null;
+    observedRoot = null;
+
+    if (scanTimer !== undefined) {
+      window.clearTimeout(scanTimer);
+      scanTimer = undefined;
+    }
+
+    if (attrTimer !== undefined) {
+      window.clearTimeout(attrTimer);
+      attrTimer = undefined;
+    }
+
+    document.getElementById(BAR_ID)?.remove();
+    document.getElementById(PANEL_ID)?.remove();
+    document.documentElement.classList.remove(
+      FILTER_CLASS,
+      HIDE_SPONSORED_CLASS,
+      ATTRIBUTE_FILTER_CLASS,
+    );
+    filterEnabled = false;
+    showSponsored = false;
+    hideSeen = false;
+    sort = 'default';
+    attrFilters = emptyFilters();
+  }
+
+  function observe(root: HTMLElement): void {
+    if (observer && observedRoot === root) {
+      return;
+    }
+
+    observer?.disconnect();
+    observedRoot = root;
+    observer = new MutationObserver(() => scheduleScan());
+    observer.observe(root, { childList: true, subtree: true });
+  }
+
+  function rescan(): void {
+    if (!site.isSearchPage(new URL(window.location.href)) || site.isBotCheck(document)) {
+      stop();
+      return;
+    }
+
+    const root = getResultsRoot();
+    const stats = site.scan(root);
+    const bar = ensureBar(root);
+    ensurePanel(root, bar);
+
+    for (const card of site.collectCards(document)) {
+      recordCard(card);
+    }
+
+    updateBarCount(
+      bar,
+      stats.total,
+      stats.coupons,
+      site.id !== 'amazon' ? 'discounts' : 'coupons',
+    );
+    attrFilters = readAttributeFilters(bar);
+    applyAttributeFilters();
+    applySort();
+    observe(root);
+  }
+
+  function scheduleScan(): void {
+    if (scanTimer !== undefined) {
+      window.clearTimeout(scanTimer);
+    }
+
+    scanTimer = window.setTimeout(() => {
+      scanTimer = undefined;
+      rescan();
+    }, SCAN_DEBOUNCE_MS);
+  }
+
+  window.addEventListener('pagehide', () => scanAbort?.abort());
+  rescan();
+}
+
+start();

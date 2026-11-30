@@ -1,0 +1,147 @@
+import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { createPanel, renderHits } from '../src/content/panel';
+import type { ProductHit } from '../src/content/scan-pages';
+
+const BASE_HIT: ProductHit = {
+  asin: 'B0JJMCOUP01',
+  title: 'Anker USB-C to USB-C Cable',
+  price: '$9.99',
+  listPrice: '$12.99',
+  coupon: 'Coupon price $8.54',
+  hasCoupon: true,
+  sponsored: false,
+  rating: '4.7',
+  reviews: '86',
+  bought: '300+ bought in past month',
+  delivery: 'FREE delivery Mon, Nov 30',
+  image: '',
+  prime: true,
+  page: 1,
+  url: 'https://www.amazon.com/dp/B0JJMCOUP01',
+};
+
+beforeEach(() => {
+  document.body.replaceChildren();
+});
+
+function mount() {
+  const panel = createPanel(document);
+  document.body.append(panel.root);
+  return panel;
+}
+
+describe('renderHits', () => {
+  test('splits a "Coupon price" badge into label and enlarged price', () => {
+    const panel = mount();
+    renderHits(panel, [BASE_HIT]);
+
+    expect(document.querySelector('.jjm-hit-coupon-label')?.textContent).toBe('Coupon price');
+    expect(document.querySelector('.jjm-hit-coupon-price')?.textContent).toBe('$8.54');
+  });
+
+  test('uses a validated image as a full-card background', () => {
+    const panel = mount();
+    renderHits(panel, [
+      { ...BASE_HIT, image: 'https://m.media-amazon.com/images/I/example.jpg' },
+      { ...BASE_HIT, asin: 'B0JJMNOIMG', image: '' },
+    ]);
+
+    const cards = [...document.querySelectorAll<HTMLElement>('.jjm-hit')];
+    expect(cards[0]?.classList.contains('jjm-hit--image')).toBe(true);
+    expect(
+      cards[0]?.querySelector<HTMLElement>('.jjm-hit-bg')?.style.backgroundImage,
+    ).toContain('media-amazon.com');
+    expect(cards[1]?.classList.contains('jjm-hit--image')).toBe(false);
+    expect(cards[1]?.querySelector('.jjm-hit-bg')).toBeNull();
+  });
+
+  test('loads the hovered Etsy listing gallery on hover', async () => {
+    const panel = mount();
+    const gallery = [
+      'https://i.etsystatic.com/1/a.jpg',
+      'https://i.etsystatic.com/1/b.jpg',
+    ];
+
+    renderHits(
+      panel,
+      [
+        {
+          ...BASE_HIT,
+          asin: '111111',
+          site: 'etsy',
+          image: 'https://i.etsystatic.com/1/primary.jpg',
+        },
+        {
+          ...BASE_HIT,
+          asin: '333333',
+          site: 'amazon',
+          image: 'https://m.media-amazon.com/x.jpg',
+        },
+      ],
+      { loadGallery: async () => gallery },
+    );
+
+    const card = document.querySelector<HTMLElement>('.jjm-hit--etsy');
+    expect(card?.querySelectorAll('.jjm-hit-thumb')).toHaveLength(0);
+
+    card?.dispatchEvent(new MouseEvent('mouseenter'));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(card?.querySelectorAll('.jjm-hit-thumb')).toHaveLength(2);
+    expect(document.querySelector('.jjm-hit--amazon .jjm-hit-thumbs')).toBeNull();
+  });
+
+  test('renders a hide control that reports the hit', () => {
+    const panel = mount();
+    const onHide = vi.fn();
+    renderHits(panel, [BASE_HIT], { onHide });
+
+    const hide = document.querySelector<HTMLElement>('.jjm-hit-hide');
+    expect(hide).not.toBeNull();
+    hide?.click();
+
+    expect(onHide).toHaveBeenCalledWith(BASE_HIT);
+    expect(document.querySelector('.jjm-results-unhide')).not.toBeNull();
+  });
+
+  test('renders product video with muted autoplay settings', () => {
+    const panel = mount();
+    renderHits(panel, [
+      {
+        ...BASE_HIT,
+        site: 'etsy',
+        image: 'https://i.etsystatic.com/1/x.jpg',
+        videoUrl: 'https://v.etsystatic.com/1/clip.mp4',
+      },
+    ]);
+
+    const video = document.querySelector<HTMLVideoElement>('video.jjm-hit-video');
+    expect(video).not.toBeNull();
+    expect(video?.autoplay).toBe(true);
+    expect(video?.muted).toBe(true);
+    expect(video?.loop).toBe(true);
+    expect(video?.querySelector('source')?.getAttribute('src')).toBe(
+      'https://v.etsystatic.com/1/clip.mp4',
+    );
+  });
+
+  test('shows seen/new status and the lowest price seen', () => {
+    const panel = mount();
+    renderHits(panel, [
+      { ...BASE_HIT, seen: true, lowestSeen: '$7.99' },
+      { ...BASE_HIT, asin: 'B0JJMNEW001', seen: false },
+    ]);
+
+    expect(document.querySelectorAll('.jjm-hit-status.is-seen')).toHaveLength(1);
+    expect(document.querySelectorAll('.jjm-hit-status.is-new')).toHaveLength(1);
+    expect(document.querySelector('.jjm-hit-lowest')?.textContent).toBe('Lowest seen $7.99');
+  });
+
+  test('keeps other coupon wording intact', () => {
+    const panel = mount();
+    renderHits(panel, [{ ...BASE_HIT, coupon: 'Save 10% with coupon' }]);
+
+    expect(document.querySelector('.jjm-hit-coupon-price')).toBeNull();
+    expect(document.querySelector('.jjm-hit-coupon')?.textContent).toBe('Save 10% with coupon');
+  });
+});

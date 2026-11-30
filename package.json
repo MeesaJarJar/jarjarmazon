@@ -1,0 +1,27 @@
+{
+  "name": "jarjarmazon",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Filter, sort, and scan search results across Amazon, Etsy, eBay, Walmart, Target, and Micro Center.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/MeesaJarJar/jarjarmazon.git"
+  },
+  "homepage": "https://github.com/MeesaJarJar/jarjarmazon",
+  "scripts": {
+    "build": "vite build",
+    "test": "vitest run",
+    "test:e2e": "playwright test --config e2e/playwright.config.ts"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "@types/node": "24.19.4",
+    "jsdom": "26.1.0",
+    "playwright-core": "1.65.1",
+    "typescript": "5.9.3",
+    "vite": "7.3.8",
+    "vitest": "^5.1.2"
+  }
+}

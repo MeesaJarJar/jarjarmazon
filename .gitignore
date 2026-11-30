@@ -1,0 +1,9 @@
+node_modules/
+dist/
+e2e/artifacts/
+e2e/.playwright-*/
+test-results/
+playwright-report/
+*.log
+.DS_Store
+Thumbs.db

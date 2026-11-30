@@ -1,0 +1,223 @@
+import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { expect, test } from '@playwright/test';
+import { chromium } from 'playwright-core';
+import { CHROME_EXECUTABLE } from './playwright.config';
+
+const CARD_SELECTOR = 'div.v2-listing-card[data-listing-id]';
+const DIST_DIR = fileURLToPath(new URL('../dist', import.meta.url));
+const PROFILE_DIR = fileURLToPath(new URL('./.playwright-etsy-profile', import.meta.url));
+const ARTIFACTS_DIR = fileURLToPath(new URL('./artifacts', import.meta.url));
+const SCREENSHOT_PATH = join(ARTIFACTS_DIR, 'etsy-filter.png');
+const SERP_HTML = readFileSync(new URL('./fixtures/etsy-serp.html', import.meta.url), 'utf8');
+const LISTING_HTML = readFileSync(
+  new URL('./fixtures/etsy-listing.html', import.meta.url),
+  'utf8',
+);
+
+test('JarJarMazon adapts to Etsy search', async () => {
+  test.setTimeout(60_000);
+
+  if (!existsSync(join(DIST_DIR, 'content.js')) || !existsSync(join(DIST_DIR, 'manifest.json'))) {
+    throw new Error('Build output missing. Run `npm run build` before the E2E test.');
+  }
+  if (!existsSync(CHROME_EXECUTABLE)) {
+    throw new Error(`Chrome executable not found: ${CHROME_EXECUTABLE}`);
+  }
+
+  rmSync(PROFILE_DIR, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  mkdirSync(PROFILE_DIR, { recursive: true });
+  mkdirSync(ARTIFACTS_DIR, { recursive: true });
+
+  const context = await chromium.launchPersistentContext(PROFILE_DIR, {
+    executablePath: CHROME_EXECUTABLE,
+    headless: false,
+    viewport: { width: 1280, height: 900 },
+    args: [
+      `--disable-extensions-except=${DIST_DIR}`,
+      `--load-extension=${DIST_DIR}`,
+      '--no-first-run',
+      '--no-default-browser-check',
+    ],
+  });
+
+  try {
+    await context.route('https://v.etsystatic.com/**', async (route) => {
+      await route.abort();
+    });
+
+    await context.route('https://i.etsystatic.com/**', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'image/svg+xml',
+        body: '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="600"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4a3b2f"/><stop offset="1" stop-color="#c9a66b"/></linearGradient></defs><rect width="400" height="600" fill="url(#g)"/></svg>',
+      });
+    });
+
+    await context.route('https://www.etsy.com/**', async (route) => {
+      const requested = new URL(route.request().url());
+
+      if (requested.pathname.startsWith('/listing/')) {
+        await route.fulfill({
+          status: 200,
+          contentType: 'text/html; charset=utf-8',
+          body: LISTING_HTML,
+        });
+        return;
+      }
+
+      if (route.request().resourceType() === 'document') {
+        await route.fulfill({
+          status: 200,
+          contentType: 'text/html; charset=utf-8',
+          body: SERP_HTML,
+        });
+      } else {
+        await route.abort();
+      }
+    });
+
+    const page = context.pages()[0] ?? (await context.newPage());
+
+    await page.goto('https://www.etsy.com/search?q=guitar+strings', {
+      waitUntil: 'domcontentloaded',
+    });
+    await expect(page.locator('#jjm-bar')).toBeVisible({ timeout: 20_000 });
+
+    const cards = page.locator(CARD_SELECTOR);
+    const visibleCards = page.locator(`${CARD_SELECTOR}:visible`);
+    const discount = page.locator('#jjm-has-coupon');
+    const showSponsored = page.locator('#jjm-show-sponsored');
+    const titleFilter = page.locator('#jjm-title');
+    const minDiscount = page.locator('#jjm-min-discount');
+    const sortSelect = page.locator('#jjm-sort');
+    const scanStatus = page.locator('.jjm-results-status');
+
+    // Site-adapted UI: discount wording, ratings unavailable.
+    await expect(page.locator('#jjm-bar')).toContainText('Has discount');
+    await expect(page.locator('#jjm-count')).toHaveText('3 of 6 results have discounts');
+    await expect(page.locator('#jjm-min-ratings')).toBeDisabled();
+    await expect(page.locator('#jjm-min-stars')).toBeDisabled();
+    await expect(page.locator('#jjm-weight-min')).toBeEnabled();
+
+    await expect(cards).toHaveCount(6);
+
+    // Sponsored listings hidden by default.
+    await expect(visibleCards).toHaveCount(5);
+
+    // Discount filter only keeps sale listings, still excluding the ad.
+    await discount.check();
+    await expect(visibleCards).toHaveCount(2);
+
+    await showSponsored.check();
+    await expect(visibleCards).toHaveCount(3);
+
+    // Pipe-delimited title includes.
+    await discount.uncheck();
+    await titleFilter.fill('bracelet|bass');
+    await expect(visibleCards).toHaveCount(4);
+    await titleFilter.fill('');
+    await expect(visibleCards).toHaveCount(6);
+
+    // Minimum discount: only the 50% listing survives, and the field is marked.
+    await minDiscount.fill('40');
+    await expect(minDiscount).toHaveClass(/jjm-input--active/);
+    await expect(visibleCards).toHaveCount(1);
+    await minDiscount.fill('');
+    await expect(minDiscount).not.toHaveClass(/jjm-input--active/);
+    await expect(visibleCards).toHaveCount(6);
+
+    // Weight: only the 4.8kg and 800g–1.2kg listings clear a 1kg minimum.
+    const weightMin = page.locator('#jjm-weight-min');
+    await weightMin.fill('1');
+    await expect(weightMin).toHaveClass(/jjm-input--active/);
+    await expect(visibleCards).toHaveCount(2);
+    await weightMin.fill('');
+    await expect(visibleCards).toHaveCount(6);
+
+    // Hide sellers: MoonliDesigns and SilverStudio disappear.
+    const hideSellers = page.locator('#jjm-hide-sellers');
+    await expect(hideSellers).toBeEnabled();
+    await hideSellers.fill('moonlidesigns|silverstudio');
+    await expect(hideSellers).toHaveClass(/jjm-input--active/);
+    await expect(visibleCards).toHaveCount(4);
+    await hideSellers.fill('');
+    await expect(visibleCards).toHaveCount(6);
+
+    // Scan panel sorts by effective price across all listings.
+    await sortSelect.selectOption('price-asc');
+    await page.locator('#jjm-pages').fill('1');
+    await page.locator('#jjm-scan').click();
+    await expect(scanStatus).toHaveText('1 page · 6 products', { timeout: 20_000 });
+    await expect(page.locator('.jjm-hit-title').first()).toHaveText(/Mother of Pearl/);
+
+    // Discounted scan uses the Etsy wording.
+    await sortSelect.selectOption('default');
+    await discount.check();
+    await page.locator('#jjm-scan').click();
+    await expect(scanStatus).toHaveText('1 page · 3 discounted products', {
+      timeout: 20_000,
+    });
+    await expect(page.locator('.jjm-hit-weight')).toHaveCount(2);
+    await expect(page.locator('.jjm-hit-video')).toHaveCount(2);
+    await expect
+      .poll(async () =>
+        page
+          .locator('.jjm-hit-video')
+          .first()
+          .evaluate((el) => {
+            const video = el as HTMLVideoElement;
+            return { autoplay: video.autoplay, muted: video.muted, loop: video.loop };
+          }),
+      )
+      .toEqual({ autoplay: true, muted: true, loop: true });
+
+    // Changing a filter re-filters the existing scan without rescanning.
+    await minDiscount.fill('40');
+    await expect(page.locator('.jjm-hit')).toHaveCount(1);
+    await expect(scanStatus).toHaveText('1 page · 1 discounted product');
+    await minDiscount.fill('');
+    await expect(page.locator('.jjm-hit')).toHaveCount(3);
+    await expect(scanStatus).toHaveText('1 page · 3 discounted products');
+
+    // Hide item persists across reloads and can be undone.
+    await page.locator('.jjm-hit-hide').first().click();
+    await expect(page.locator('.jjm-hit')).toHaveCount(2);
+
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#jjm-bar')).toBeVisible({ timeout: 20_000 });
+    await page.locator('#jjm-scan').click();
+    await expect(page.locator('.jjm-hit')).toHaveCount(2, { timeout: 20_000 });
+
+    await page.locator('.jjm-results-unhide').click();
+    await page.locator('#jjm-scan').click();
+    await expect(page.locator('.jjm-hit')).toHaveCount(3, { timeout: 20_000 });
+
+    // Hover preview: zoomed image, faded copy, other-listing thumbnails.
+    const firstCard = page.locator('.jjm-hit--etsy').first();
+    await expect(firstCard.locator('.jjm-hit-thumb')).toHaveCount(0);
+    await firstCard.hover();
+    await expect(firstCard.locator('.jjm-hit-thumb')).toHaveCount(3);
+    await expect
+      .poll(() =>
+        firstCard
+          .locator('.jjm-hit-body')
+          .evaluate((el) => getComputedStyle(el).opacity),
+      )
+      .toBe('0.5');
+    await expect
+      .poll(() =>
+        firstCard
+          .locator('.jjm-hit-bg')
+          .evaluate((el) => getComputedStyle(el).transform),
+      )
+      .not.toBe('none');
+
+    await page.screenshot({ path: SCREENSHOT_PATH, fullPage: true });
+    expect(existsSync(SCREENSHOT_PATH)).toBe(true);
+  } finally {
+    await context.close();
+    rmSync(PROFILE_DIR, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  }
+});
