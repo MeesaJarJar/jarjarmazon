@@ -1,0 +1,4 @@
+* text=auto
+
+# The committed extension build must stay byte-for-byte reproducible.
+dist/** -text

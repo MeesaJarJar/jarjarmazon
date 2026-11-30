@@ -28,7 +28,22 @@ Price, title includes, exclude, sponsored, sort, seen memory, hover galleries (E
 
 The extension filters the results already loaded in the page. The optional multi-page scan fetches further amazon.com search pages with the user's own cookies, sequentially with a delay, and stores nothing.
 
+## Quick start (prebuilt)
+
+A current `dist/` build is committed, so **no Node install is required to try it**.
+
+1. Clone or download this repo.
+2. Open `chrome://extensions` (or `edge://extensions`) and enable **Developer mode**.
+3. Choose **Load unpacked** and select the `dist` folder.
+4. Open one of the supported search pages.
+
+OpenCode Desktop: **Settings → Browser → Extensions → Load from folder → `dist`**.
+
+If you change source, rebuild and commit `dist`; CI fails when the committed build is stale.
+
 ## Requirements
+
+Only needed to build from source or run tests.
 
 - Node.js 22.12+ (Node 24 or newer recommended; developed on Node 26)
 - npm
