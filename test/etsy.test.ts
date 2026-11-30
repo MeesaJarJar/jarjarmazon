@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { pickSite } from '../src/content/sites';
-import { etsySite } from '../src/content/sites/etsy';
+import { etsySite, parseVariants } from '../src/content/sites/etsy';
 
 const FIXTURES = resolve(process.cwd(), 'test/fixtures');
 
@@ -65,6 +65,16 @@ describe('etsy adapter', () => {
     expect(card?.dataset.jjmWeightMin).toBe('4.8');
     expect(card?.dataset.jjmTitle).toContain('Guitar String Bracelets');
     expect(slot?.dataset.jjmCoupon).toBe('1');
+  });
+
+  test('parses variant labels and prices from the PDP selects', () => {
+    const variants = parseVariants(fixtureDocument('etsy-listing.html'));
+
+    expect(variants).toEqual([
+      { label: 'Small / 2oz', price: 1.99 },
+      { label: 'Medium / 2lb', price: 39.99 },
+      { label: 'Large / 5lb', price: 89.99 },
+    ]);
   });
 
   test('page helpers and site selection', () => {

@@ -104,6 +104,29 @@ describe('renderHits', () => {
     expect(document.querySelector('.jjm-results-unhide')).not.toBeNull();
   });
 
+  test('renders selectable variants with prices and a spread marker', () => {
+    const panel = mount();
+    renderHits(panel, [
+      {
+        ...BASE_HIT,
+        site: 'etsy',
+        variants: [
+          { label: 'Small / 2oz', price: 1.99 },
+          { label: 'Medium / 2lb', price: 39.99 },
+        ],
+      },
+    ]);
+
+    expect(document.querySelectorAll('.jjm-hit-variant')).toHaveLength(2);
+    expect(document.querySelector('.jjm-hit-variant-price')?.textContent).toBe('$1.99');
+    expect(
+      document.querySelector('.jjm-hit-variants--spread'),
+    ).not.toBeNull();
+    expect(document.querySelector('.jjm-hit-variant-header')?.textContent).toContain(
+      '$1.99–$39.99',
+    );
+  });
+
   test('renders product video with muted autoplay settings', () => {
     const panel = mount();
     renderHits(panel, [

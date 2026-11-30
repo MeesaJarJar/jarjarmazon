@@ -1,4 +1,5 @@
 import type { ProductHit } from './scan-pages';
+import type { VariantOption } from './types';
 
 export const PANEL_ID = 'jjm-results';
 
@@ -7,6 +8,7 @@ export interface PanelElements {
   status: HTMLElement;
   list: HTMLElement;
   clear: HTMLButtonElement;
+  variants: HTMLButtonElement;
   unhide: HTMLButtonElement;
   close: HTMLButtonElement;
 }
@@ -20,14 +22,15 @@ export function getPanel(doc: Document = document): PanelElements | null {
   const status = root.querySelector<HTMLElement>('.jjm-results-status');
   const list = root.querySelector<HTMLElement>('.jjm-hits');
   const clear = root.querySelector<HTMLButtonElement>('.jjm-results-clear');
+  const variants = root.querySelector<HTMLButtonElement>('.jjm-results-variants');
   const unhide = root.querySelector<HTMLButtonElement>('.jjm-results-unhide');
   const close = root.querySelector<HTMLButtonElement>('.jjm-results-close');
 
-  if (!status || !list || !clear || !unhide || !close) {
+  if (!status || !list || !clear || !variants || !unhide || !close) {
     return null;
   }
 
-  return { root, status, list, clear, unhide, close };
+  return { root, status, list, clear, variants, unhide, close };
 }
 
 export function createPanel(doc: Document = document): PanelElements {
@@ -53,6 +56,11 @@ export function createPanel(doc: Document = document): PanelElements {
   clear.type = 'button';
   clear.textContent = 'Clear history';
 
+  const variants = doc.createElement('button');
+  variants.className = 'jjm-results-variants';
+  variants.type = 'button';
+  variants.textContent = 'Load variants';
+
   const hide = doc.createElement('button');
   hide.className = 'jjm-results-unhide';
   hide.type = 'button';
@@ -64,14 +72,14 @@ export function createPanel(doc: Document = document): PanelElements {
   close.setAttribute('aria-label', 'Close scan results');
   close.textContent = '×';
 
-  head.append(title, status, clear, hide, close);
+  head.append(title, status, clear, variants, hide, close);
 
   const list = doc.createElement('div');
   list.className = 'jjm-hits';
 
   root.append(head, list);
 
-  return { root, status, list, clear, unhide: hide, close };
+  return { root, status, list, clear, variants, unhide: hide, close };
 }
 
 export function setPanelStatus(panel: PanelElements, message: string): void {
@@ -91,6 +99,8 @@ export interface RenderOptions {
   getCachedGallery?: (hit: ProductHit) => string[] | undefined;
   /** Permanently hides the clicked listing. */
   onHide?: (hit: ProductHit) => void;
+  /** Loads selectable variants and their prices for the listing. */
+  loadVariants?: (hit: ProductHit) => Promise<VariantOption[]>;
 }
 
 export function renderHits(
@@ -135,6 +145,47 @@ export function renderHits(
     for (const card of panel.list.querySelectorAll<HTMLElement>('.jjm-hit')) {
       if (card.dataset.asin === asin) {
         return card.querySelector<HTMLElement>('.jjm-hit-thumbs');
+      }
+    }
+    return null;
+  };
+
+  const fillVariants = (target: HTMLElement, variants: readonly VariantOption[]): void => {
+    if (target.childElementCount > 0 || variants.length === 0) {
+      return;
+    }
+
+    const prices = variants.map((variant) => variant.price);
+    const min = Math.min(...prices);
+    const max = Math.max(...prices);
+    target.classList.toggle('jjm-hit-variants--spread', max > min * 1.15);
+    target.append(
+      span(
+        'jjm-hit-variant-header',
+        max > min * 1.05
+          ? `Variants · $${min.toFixed(2)}–$${max.toFixed(2)}`
+          : 'Variants',
+      ),
+    );
+
+    for (const variant of variants.slice(0, 10)) {
+      const chip = span('jjm-hit-variant', '');
+      chip.append(
+        span('jjm-hit-variant-label', variant.label),
+        span('jjm-hit-variant-price', `$${variant.price.toFixed(2)}`),
+      );
+      target.append(chip);
+    }
+
+    if (variants.length > 10) {
+      target.append(span('jjm-hit-variant-more', `+${variants.length - 10} more`));
+    }
+  };
+
+  const findVariants = (asin: string): HTMLElement | null => {
+    for (const card of panel.list.querySelectorAll<HTMLElement>('.jjm-hit')) {
+      if (card.dataset.asin === asin) {
+        return card.querySelector<HTMLElement>('.jjm-hit-variants');
       }
     }
     return null;
@@ -251,6 +302,14 @@ export function renderHits(
       body.append(span('jjm-hit-weight', `Weight ${hit.weightLabel}`));
     }
 
+    if (hit.site === 'etsy') {
+      const variantsEl = span('jjm-hit-variants', '');
+      if (hit.variants && hit.variants.length > 0) {
+        fillVariants(variantsEl, hit.variants);
+      }
+      body.append(variantsEl);
+    }
+
     if (hit.lowestSeen) {
       body.append(span('jjm-hit-lowest', `Lowest seen ${hit.lowestSeen}`));
     }
@@ -272,7 +331,9 @@ export function renderHits(
       }
 
       const loadGallery = options.loadGallery;
-      if (loadGallery) {
+      const loadVariants = options.loadVariants;
+
+      if (loadGallery || loadVariants) {
         let requested = false;
 
         link.addEventListener(
@@ -283,10 +344,21 @@ export function renderHits(
             }
             requested = true;
 
-            void loadGallery(hit).then((urls) => {
-              // The panel may have re-rendered mid-request; target the live card.
-              fillThumbs(findStrip(hit.asin) ?? strip, urls, hit.title);
-            });
+            if (loadGallery) {
+              void loadGallery(hit).then((urls) => {
+                // The panel may have re-rendered mid-request; target the live card.
+                fillThumbs(findStrip(hit.asin) ?? strip, urls, hit.title);
+              });
+            }
+
+            if (loadVariants && hit.site === 'etsy') {
+              void loadVariants(hit).then((variants) => {
+                const target = findVariants(hit.asin);
+                if (target) {
+                  fillVariants(target, variants);
+                }
+              });
+            }
           },
           { once: true },
         );

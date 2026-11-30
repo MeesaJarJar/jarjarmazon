@@ -20,6 +20,7 @@ Price, title includes, exclude, sponsored, sort, seen memory, hover galleries (E
 - **Hide sellers**: pipe-delimited Etsy shop names (`badshop|worse`) remove those sellers from results and scans.
 - **Hide item**: every scan card has a **Hide** action that permanently removes that listing locally; **Unhide all** in the scan panel restores them.
 - **Etsy videos**: listings with a search-card video autoplay it muted and looped in the scan panel, pausing offscreen.
+- **Etsy variant inspector**: **Load variants** fetches each listing page and shows its selectable options with real prices (e.g. `Small $1.99`, `Medium $39.99`), flagging price spreads so "from $1.99" bait listings are obvious. Requests are cached, sequential (300 ms), and only run when clicked.
 - **Local product memory**: every ASIN seen on a search page or product page is stored locally with its title, first-seen timestamp, last-seen timestamp, first/last price, observed low/high, and a capped observation list. Cards flagged **New** / **Seen before**, plus **Lowest seen $X** in the scan panel and a **Hide seen** filter. Product pages (`/dp/…`) count as sightings too.
 - **Persistent settings**: every filter, the sort option and the page count are saved in the page origin's `localStorage` and restored on the next visit. Nothing leaves the browser and no storage permission is requested.
 - A live count such as `3 of 7 results have coupons`.

@@ -1,5 +1,10 @@
 import type { ProductMemory } from './memory';
 
+export interface VariantOption {
+  label: string;
+  price: number;
+}
+
 export interface ProductHit {
   asin: string;
   site?: 'amazon' | 'etsy' | 'ebay' | 'walmart' | 'target' | 'microcenter';
@@ -9,6 +14,8 @@ export interface ProductHit {
   seller?: string;
   /** Product video URL when the search card exposes one. */
   videoUrl?: string;
+  /** Selectable variants and their prices, when enriched from the PDP. */
+  variants?: VariantOption[];
   title: string;
   price: string;
   /** Numeric values computed by the adapter; avoids re-applying Etsy's sale. */

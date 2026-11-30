@@ -323,6 +323,27 @@
   color: #0f1111;
 }
 
+.jjm-results-variants {
+  padding: 1px 8px;
+  border: 1px solid #d5d9d9;
+  border-radius: 3px;
+  background: transparent;
+  color: #565959;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.jjm-results-variants:hover:not(:disabled) {
+  border-color: #febd69;
+  color: #0f1111;
+}
+
+.jjm-results-variants:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
 .jjm-results-unhide {
   padding: 1px 8px;
   border: 1px solid #d5d9d9;
@@ -663,6 +684,57 @@
 .jjm-hit-weight {
   color: #565959;
   font-size: 12px;
+}
+
+.jjm-hit-variants {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.jjm-hit-variants--spread {
+  padding: 3px 0;
+  border-top: 1px dashed rgba(255, 255, 255, 0.3);
+}
+
+.jjm-hit-variant-header {
+  flex-basis: 100%;
+  color: #565959;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.jjm-hit-variant {
+  display: inline-flex;
+  gap: 4px;
+  align-items: baseline;
+  padding: 1px 5px;
+  border: 1px solid #d5d9d9;
+  border-radius: 3px;
+  background: #f7f8f8;
+  color: #0f1111;
+  font-size: 11px;
+}
+
+.jjm-hit-variant-price {
+  font-weight: 700;
+}
+
+.jjm-hit-variant-more {
+  color: #565959;
+  font-size: 11px;
+}
+
+.jjm-hit--image .jjm-hit-variant-header,
+.jjm-hit--image .jjm-hit-variant-more {
+  color: #e8e8e8;
+}
+
+.jjm-hit--image .jjm-hit-variant {
+  border-color: rgba(255, 255, 255, 0.45);
+  background: rgba(15, 17, 17, 0.66);
+  color: #ffffff;
 }
 
 .jjm-hit--image .jjm-hit-weight {

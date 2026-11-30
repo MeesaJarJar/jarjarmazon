@@ -1,7 +1,7 @@
 import type { ProductMemory } from '../memory';
 import { extractWeight } from '../physical';
 import { buildPageUrl } from '../scan-pages';
-import type { ProductHit, SiteAdapter } from '../types';
+import type { ProductHit, SiteAdapter, VariantOption } from '../types';
 
 const CARD_SELECTOR = 'div.v2-listing-card[data-listing-id]';
 
@@ -261,6 +261,48 @@ function extractHits(doc: Document, page: number): ProductHit[] {
   }
 
   return hits;
+}
+
+/**
+ * Etsy renders variation selects with prices in the option labels:
+ * "200-400g/2 oz — 7 oz ($37.55)".
+ */
+export function parseVariants(doc: Document): VariantOption[] {
+  const variants: VariantOption[] = [];
+  const seen = new Set<string>();
+
+  for (const select of doc.querySelectorAll<HTMLSelectElement>(
+    'select[id^="variation-selector-"]',
+  )) {
+    for (const option of [...select.options]) {
+      if (!option.value) {
+        continue;
+      }
+
+      const text = (option.textContent ?? '').replace(/\s+/g, ' ').trim();
+      const match = text.match(/^(.*?)\s*\(\s*\$\s*([\d.,]+)\s*\)\s*$/);
+      if (!match) {
+        continue;
+      }
+
+      const label = (match[1] as string).trim();
+      const price = Number.parseFloat((match[2] as string).replace(/,/g, ''));
+      const key = `${label}|${price}`;
+
+      if (!label || !Number.isFinite(price) || seen.has(key)) {
+        continue;
+      }
+
+      seen.add(key);
+      variants.push({ label, price });
+
+      if (variants.length >= 24) {
+        return variants;
+      }
+    }
+  }
+
+  return variants;
 }
 
 export const etsySite: SiteAdapter = {

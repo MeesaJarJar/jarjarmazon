@@ -161,6 +161,16 @@ test('JarJarMazon adapts to Etsy search', async () => {
     });
     await expect(page.locator('.jjm-hit-weight')).toHaveCount(2);
     await expect(page.locator('.jjm-hit-video')).toHaveCount(2);
+
+    // Variant enrichment exposes the size/price bait-and-switch.
+    await page.locator('.jjm-results-variants').click();
+    await expect(page.locator('.jjm-hit-variant')).toHaveCount(9, { timeout: 20_000 });
+    await expect(
+      page.locator('.jjm-hit--etsy').first().locator('.jjm-hit-variant-price', {
+        hasText: '$39.99',
+      }),
+    ).toHaveCount(1);
+    await expect(page.locator('.jjm-hit-variants--spread').first()).toBeVisible();
     await expect
       .poll(async () =>
         page

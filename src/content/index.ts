@@ -1,4 +1,5 @@
 import { pickSite } from './sites';
+import { parseVariants } from './sites/etsy';
 import {
   ATTRIBUTE_FILTER_CLASS,
   BAR_ID,
@@ -34,7 +35,7 @@ import {
 } from './panel';
 import { DEFAULT_PREFS, loadPrefs, savePrefs, type Prefs } from './prefs';
 import { fetchScanPages, type ProductHit } from './scan-pages';
-import type { SiteAdapter } from './types';
+import type { SiteAdapter, VariantOption } from './types';
 
 const SCAN_DEBOUNCE_MS = 150;
 const MAX_UI_PAGES = 10;
@@ -74,6 +75,7 @@ function start(): void {
   let lastRawHits: ProductHit[] = [];
   let lastPages = 0;
   let lastErrorCount = 0;
+  let variantsBusy = false;
   let filterEnabled = initialPrefs.coupon;
   let showSponsored = initialPrefs.showSponsored;
   let hideSeen = initialPrefs.hideSeen;
@@ -346,16 +348,22 @@ function start(): void {
     if (panel) {
       renderHits(panel, lastHits, {
         loadGallery,
-        getCachedGallery: (hit) => galleryResults.get(galleryCacheKey(hit)),
+        getCachedGallery: (hit) => listingResults.get(galleryCacheKey(hit))?.gallery,
         onHide: hideItem,
+        loadVariants,
       });
     }
 
     applyAttributeFilters();
   }
 
-  const galleryCache = new Map<string, Promise<string[]>>();
-  const galleryResults = new Map<string, string[]>();
+  interface ListingDetails {
+    gallery: string[];
+    variants: VariantOption[];
+  }
+
+  const listingCache = new Map<string, Promise<ListingDetails>>();
+  const listingResults = new Map<string, ListingDetails>();
 
   function galleryKey(url: string): string {
     try {
@@ -390,29 +398,32 @@ function start(): void {
     }
   }
 
-  /** Fetches the hovered Etsy listing once and extracts its own gallery. */
-  function loadGallery(hit: ProductHit): Promise<string[]> {
+  /** Fetches a listing page once; supplies both gallery images and variants. */
+  function loadListingDetails(hit: ProductHit): Promise<ListingDetails> {
     const cacheKey = galleryCacheKey(hit);
-    const cached = galleryCache.get(cacheKey);
+    const cached = listingCache.get(cacheKey);
     if (cached) {
       return cached;
     }
 
-    const request = (async () => {
+    const request = (async (): Promise<ListingDetails> => {
       try {
-        const base = hit.site === 'ebay' ? `https://www.ebay.com/itm/${hit.asin}/` : `https://www.etsy.com/listing/${hit.asin}/`;
+        const base =
+          hit.site === 'ebay'
+            ? `https://www.ebay.com/itm/${hit.asin}/`
+            : `https://www.etsy.com/listing/${hit.asin}/`;
         const response = await fetch(base, {
           credentials: 'include',
           headers: { accept: 'text/html' },
         });
         if (!response.ok) {
-          return [];
+          return { gallery: [], variants: [] };
         }
 
         const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
         const primary = hit.image ? galleryKey(hit.image) : '';
         const seen = new Set<string>();
-        const urls: string[] = [];
+        const gallery: string[] = [];
 
         if (hit.site === 'ebay') {
           const images = doc.querySelectorAll<HTMLImageElement>(
@@ -429,13 +440,13 @@ function start(): void {
               continue;
             }
             seen.add(key);
-            urls.push(src);
-            if (urls.length >= 6) {
+            gallery.push(src);
+            if (gallery.length >= 6) {
               break;
             }
           }
 
-          return urls;
+          return { gallery, variants: [] };
         }
 
         const shop = hit.shopId ? `/${hit.shopId}/r/il/` : '/r/il/';
@@ -450,23 +461,94 @@ function start(): void {
             continue;
           }
           seen.add(key);
-          urls.push(src);
-          if (urls.length >= 6) {
+          gallery.push(src);
+          if (gallery.length >= 6) {
             break;
           }
         }
 
-        return urls;
+        return { gallery, variants: parseVariants(doc) };
       } catch {
-        return [];
+        return { gallery: [], variants: [] };
       }
-    })().then((urls) => {
-      galleryResults.set(cacheKey, urls);
-      return urls;
+    })().then((details) => {
+      listingResults.set(cacheKey, details);
+      return details;
     });
 
-    galleryCache.set(cacheKey, request);
+    listingCache.set(cacheKey, request);
     return request;
+  }
+
+  function loadGallery(hit: ProductHit): Promise<string[]> {
+    return loadListingDetails(hit).then((details) => details.gallery);
+  }
+
+  function loadVariants(hit: ProductHit): Promise<VariantOption[]> {
+    return loadListingDetails(hit).then((details) => {
+      const key = galleryCacheKey(hit);
+
+      for (const target of [lastRawHits, lastHits]) {
+        for (const candidate of target) {
+          if (galleryCacheKey(candidate) === key) {
+            candidate.variants = details.variants;
+          }
+        }
+      }
+
+      return details.variants;
+    });
+  }
+
+  async function loadAllVariants(): Promise<void> {
+    if (variantsBusy || site.id !== 'etsy') {
+      return;
+    }
+
+    const panel = getPanel(document);
+    if (!panel) {
+      return;
+    }
+
+    variantsBusy = true;
+    panel.variants.disabled = true;
+    const label = panel.variants.textContent;
+    const targets = lastHits.filter(
+      (hit) => (hit.site ?? 'etsy') === 'etsy' && !hit.variants?.length,
+    );
+
+    try {
+      let done = 0;
+
+      for (const hit of targets) {
+        if (!panel.root.isConnected) {
+          break;
+        }
+        panel.variants.textContent = `Loading ${done + 1}/${targets.length}`;
+        await loadVariants(hit);
+        done += 1;
+        await new Promise((resolve) => setTimeout(resolve, 300));
+      }
+
+      if (panel.root.isConnected) {
+        renderHits(panel, lastHits, {
+          loadGallery,
+          getCachedGallery: (hit) => listingResults.get(galleryCacheKey(hit))?.gallery,
+          onHide: hideItem,
+          loadVariants,
+        });
+        setPanelStatus(
+          panel,
+          targets.length === 0
+            ? 'Variants already loaded'
+            : `Loaded variants for ${done} listing${done === 1 ? '' : 's'}`,
+        );
+      }
+    } finally {
+      panel.variants.textContent = label || 'Load variants';
+      panel.variants.disabled = false;
+      variantsBusy = false;
+    }
   }
 
   function decorateHits(hits: ProductHit[]): ProductHit[] {
@@ -571,8 +653,9 @@ function start(): void {
     lastHits = decorateHits(sortHits(filtered, sort));
     renderHits(panel, lastHits, {
       loadGallery,
-      getCachedGallery: (hit) => galleryResults.get(galleryCacheKey(hit)),
+      getCachedGallery: (hit) => listingResults.get(galleryCacheKey(hit))?.gallery,
       onHide: hideItem,
+      loadVariants,
     });
     setPanelStatus(panel, scanStatusText(filtered.length, lastPages, lastErrorCount));
   }
@@ -617,6 +700,15 @@ function start(): void {
 
     panel.unhide.addEventListener('click', () => {
       unhideItems();
+    });
+
+    if (site.id !== 'etsy') {
+      panel.variants.disabled = true;
+      panel.variants.title = 'Variant loading is available on Etsy for now';
+    }
+
+    panel.variants.addEventListener('click', () => {
+      void loadAllVariants();
     });
   }
 
@@ -784,8 +876,9 @@ function start(): void {
     setPanelOpen(panel, true);
     renderHits(panel, [], {
       loadGallery,
-      getCachedGallery: (hit) => galleryResults.get(galleryCacheKey(hit)),
+      getCachedGallery: (hit) => listingResults.get(galleryCacheKey(hit))?.gallery,
       onHide: hideItem,
+      loadVariants,
     });
     setPanelStatus(panel, `Scanning 0/${pages}…`);
 
@@ -826,8 +919,9 @@ function start(): void {
       lastHits = decorateHits(sortHits(result.hits, sort));
       renderHits(panel, lastHits, {
         loadGallery,
-        getCachedGallery: (hit) => galleryResults.get(galleryCacheKey(hit)),
+        getCachedGallery: (hit) => listingResults.get(galleryCacheKey(hit))?.gallery,
         onHide: hideItem,
+        loadVariants,
       });
       setPanelStatus(panel, scanStatusText(result.hits.length, pages, result.errors.length));
     } catch (error) {
