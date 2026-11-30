@@ -443,22 +443,13 @@
   transform: scale(1.08);
 }
 
-.jjm-hit-scrim {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  background: linear-gradient(
-    180deg,
-    rgba(15, 17, 17, 0.05) 0%,
-    rgba(15, 17, 17, 0.35) 35%,
-    rgba(15, 17, 17, 0.9) 100%
-  );
-  pointer-events: none;
-}
-
 .jjm-hit-body {
   position: relative;
   z-index: 2;
+}
+
+.jjm-hit--image .jjm-hit-body {
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
 }
 
 .jjm-hit-page {

@@ -182,10 +182,6 @@ export function renderHits(
       link.append(video);
     }
 
-    if (hit.image) {
-      link.append(span('jjm-hit-scrim', ''));
-    }
-
     const body = span('jjm-hit-body', '');
 
     const title = span('jjm-hit-title', hit.title);
