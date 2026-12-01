@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
-import { createPanel, renderHits } from '../src/content/panel';
+import { createPanel, renderHits, setPanelColumns } from '../src/content/panel';
 import type { ProductHit } from '../src/content/scan-pages';
 
 const BASE_HIT: ProductHit = {
@@ -31,6 +31,18 @@ function mount() {
 }
 
 describe('renderHits', () => {
+  test('applies the selected number of columns to the results grid', () => {
+    const panel = mount();
+
+    setPanelColumns(panel, '3');
+    expect(panel.columns.value).toBe('3');
+    expect(panel.list.style.gridTemplateColumns).toBe('repeat(3, minmax(0, 1fr))');
+
+    setPanelColumns(panel, 'auto');
+    expect(panel.columns.value).toBe('auto');
+    expect(panel.list.style.gridTemplateColumns).toBe('');
+  });
+
   test('splits a "Coupon price" badge into label and enlarged price', () => {
     const panel = mount();
     renderHits(panel, [BASE_HIT]);

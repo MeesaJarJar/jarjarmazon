@@ -1,3 +1,4 @@
+import { COLUMN_CHOICES, type ColumnChoice } from './prefs';
 import type { ProductHit } from './scan-pages';
 import type { VariantOption } from './types';
 
@@ -8,6 +9,7 @@ export interface PanelElements {
   status: HTMLElement;
   list: HTMLElement;
   clear: HTMLButtonElement;
+  columns: HTMLSelectElement;
   variants: HTMLButtonElement;
   unhide: HTMLButtonElement;
   close: HTMLButtonElement;
@@ -22,15 +24,16 @@ export function getPanel(doc: Document = document): PanelElements | null {
   const status = root.querySelector<HTMLElement>('.jjm-results-status');
   const list = root.querySelector<HTMLElement>('.jjm-hits');
   const clear = root.querySelector<HTMLButtonElement>('.jjm-results-clear');
+  const columns = root.querySelector<HTMLSelectElement>('.jjm-results-columns');
   const variants = root.querySelector<HTMLButtonElement>('.jjm-results-variants');
   const unhide = root.querySelector<HTMLButtonElement>('.jjm-results-unhide');
   const close = root.querySelector<HTMLButtonElement>('.jjm-results-close');
 
-  if (!status || !list || !clear || !variants || !unhide || !close) {
+  if (!status || !list || !clear || !columns || !variants || !unhide || !close) {
     return null;
   }
 
-  return { root, status, list, clear, variants, unhide, close };
+  return { root, status, list, clear, columns, variants, unhide, close };
 }
 
 export function createPanel(doc: Document = document): PanelElements {
@@ -56,6 +59,22 @@ export function createPanel(doc: Document = document): PanelElements {
   clear.type = 'button';
   clear.textContent = 'Clear history';
 
+  const columnsField = doc.createElement('label');
+  columnsField.className = 'jjm-results-columns-field';
+  columnsField.append('Columns');
+
+  const columns = doc.createElement('select');
+  columns.className = 'jjm-results-columns';
+  columns.title = 'Items per row in scan results';
+
+  for (const value of COLUMN_CHOICES) {
+    const option = doc.createElement('option');
+    option.value = value;
+    option.textContent = value === 'auto' ? 'Auto' : value;
+    columns.append(option);
+  }
+  columnsField.append(columns);
+
   const variants = doc.createElement('button');
   variants.className = 'jjm-results-variants';
   variants.type = 'button';
@@ -72,14 +91,20 @@ export function createPanel(doc: Document = document): PanelElements {
   close.setAttribute('aria-label', 'Close scan results');
   close.textContent = '×';
 
-  head.append(title, status, clear, variants, hide, close);
+  head.append(title, status, clear, columnsField, variants, hide, close);
 
   const list = doc.createElement('div');
   list.className = 'jjm-hits';
 
   root.append(head, list);
 
-  return { root, status, list, clear, variants, unhide: hide, close };
+  return { root, status, list, clear, columns, variants, unhide: hide, close };
+}
+
+export function setPanelColumns(panel: PanelElements, value: ColumnChoice): void {
+  panel.columns.value = value;
+  panel.list.style.gridTemplateColumns =
+    value === 'auto' ? '' : `repeat(${value}, minmax(0, 1fr))`;
 }
 
 export function setPanelStatus(panel: PanelElements, message: string): void {

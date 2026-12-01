@@ -30,10 +30,17 @@ import {
   createPanel,
   getPanel,
   renderHits,
+  setPanelColumns,
   setPanelOpen,
   setPanelStatus,
 } from './panel';
-import { DEFAULT_PREFS, loadPrefs, savePrefs, type Prefs } from './prefs';
+import {
+  DEFAULT_PREFS,
+  loadPrefs,
+  savePrefs,
+  type ColumnChoice,
+  type Prefs,
+} from './prefs';
 import { fetchScanPages, type ProductHit } from './scan-pages';
 import type { SiteAdapter, VariantOption } from './types';
 
@@ -80,6 +87,7 @@ function start(): void {
   let showSponsored = initialPrefs.showSponsored;
   let hideSeen = initialPrefs.hideSeen;
   let sort: SortOption = initialPrefs.sort;
+  let columns: ColumnChoice = initialPrefs.columns;
   let attrFilters: AttributeFilterState = emptyFilters();
   let attrTimer: number | undefined;
   let scanTimer: number | undefined;
@@ -154,6 +162,7 @@ function start(): void {
       showSponsored: bar.showSponsored.checked,
       hideSeen: bar.hideSeen.checked,
       sort: bar.sort.value as SortOption,
+      columns,
       priceMin: bar.priceMin.value,
       priceMax: bar.priceMax.value,
       weightMin: bar.weightMin.value,
@@ -682,11 +691,17 @@ function start(): void {
     return Math.min(Math.max(1, parsed), MAX_UI_PAGES);
   }
 
-  function bindPanel(panel: PanelElements): void {
+  function bindPanel(panel: PanelElements, bar: BarElements): void {
     if (boundPanels.has(panel.root)) {
       return;
     }
     boundPanels.add(panel.root);
+
+    panel.columns.addEventListener('change', () => {
+      columns = panel.columns.value as ColumnChoice;
+      setPanelColumns(panel, columns);
+      savePrefs(readPrefs(bar));
+    });
 
     panel.close.addEventListener('click', () => {
       scanAbort?.abort();
@@ -723,7 +738,8 @@ function start(): void {
       root.insertBefore(panel.root, bar.root.nextSibling);
     }
 
-    bindPanel(panel);
+    bindPanel(panel, bar);
+    setPanelColumns(panel, columns);
     return panel;
   }
 

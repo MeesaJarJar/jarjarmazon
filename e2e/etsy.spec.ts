@@ -152,6 +152,21 @@ test('JarJarMazon adapts to Etsy search', async () => {
     await expect(scanStatus).toHaveText('1 page · 6 products', { timeout: 20_000 });
     await expect(page.locator('.jjm-hit-title').first()).toHaveText(/Mother of Pearl/);
 
+    // Column choice controls the results grid and survives a reload.
+    const columns = page.locator('.jjm-results-columns');
+    await columns.selectOption('3');
+    await expect(columns).toHaveValue('3');
+    await expect
+      .poll(async () =>
+        page
+          .locator('.jjm-hits')
+          .evaluate(
+            (el) =>
+              getComputedStyle(el).gridTemplateColumns.split(/\s+/).filter(Boolean).length,
+          ),
+      )
+      .toBe(3);
+
     // Discounted scan uses the Etsy wording.
     await sortSelect.selectOption('default');
     await discount.check();
@@ -199,6 +214,7 @@ test('JarJarMazon adapts to Etsy search', async () => {
     await expect(page.locator('#jjm-bar')).toBeVisible({ timeout: 20_000 });
     await page.locator('#jjm-scan').click();
     await expect(page.locator('.jjm-hit')).toHaveCount(2, { timeout: 20_000 });
+    await expect(page.locator('.jjm-results-columns')).toHaveValue('3');
 
     await page.locator('.jjm-results-unhide').click();
     await page.locator('#jjm-scan').click();

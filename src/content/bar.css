@@ -293,8 +293,9 @@
 
 .jjm-results-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 12px;
+  gap: 8px 12px;
   margin-bottom: 8px;
 }
 
@@ -321,6 +322,35 @@
 .jjm-results-clear:hover {
   border-color: #febd69;
   color: #0f1111;
+}
+
+.jjm-results-columns-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #565959;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.jjm-results-columns {
+  padding: 1px 4px;
+  border: 1px solid #d5d9d9;
+  border-radius: 3px;
+  background: #ffffff;
+  color: #0f1111;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.jjm-results-columns:hover {
+  border-color: #febd69;
+}
+
+.jjm-results-columns:focus-visible {
+  outline: 2px solid #febd69;
+  outline-offset: 1px;
 }
 
 .jjm-results-variants {

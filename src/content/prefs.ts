@@ -1,10 +1,14 @@
 import type { SortOption } from './filters';
 
+export const COLUMN_CHOICES = ['auto', '2', '3', '4', '5', '6'] as const;
+export type ColumnChoice = (typeof COLUMN_CHOICES)[number];
+
 export interface Prefs {
   coupon: boolean;
   showSponsored: boolean;
   hideSeen: boolean;
   sort: SortOption;
+  columns: ColumnChoice;
   priceMin: string;
   priceMax: string;
   brand: string;
@@ -27,11 +31,14 @@ const SORT_OPTIONS = new Set<SortOption>([
   'rating',
 ]);
 
+const COLUMN_OPTIONS = new Set<string>(COLUMN_CHOICES);
+
 export const DEFAULT_PREFS: Prefs = {
   coupon: false,
   showSponsored: false,
   hideSeen: false,
   sort: 'default',
+  columns: 'auto',
   priceMin: '',
   priceMax: '',
   brand: '',
@@ -82,6 +89,9 @@ export function loadPrefs(storage: PrefStorage | undefined = storageOrUndefined(
       sort: SORT_OPTIONS.has(parsed.sort as SortOption)
         ? (parsed.sort as SortOption)
         : DEFAULT_PREFS.sort,
+      columns: COLUMN_OPTIONS.has(parsed.columns as string)
+        ? (parsed.columns as ColumnChoice)
+        : DEFAULT_PREFS.columns,
       priceMin: text(parsed.priceMin),
       priceMax: text(parsed.priceMax),
       brand: text(parsed.brand),

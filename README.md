@@ -21,6 +21,7 @@ Price, title includes, exclude, sponsored, sort, seen memory, hover galleries (E
 - **Effective-price sorting**: price filters and sort options use the coupon-adjusted price where Amazon exposes one ("Coupon price $X", "Save 10% with coupon", "$5 off coupon"), not just the sticker price. Sort by price (both directions), biggest discount, or top rated.
 - **Hide sellers**: pipe-delimited Etsy shop names (`badshop|worse`) remove those sellers from results and scans.
 - **Hide item**: every scan card has a **Hide** action that permanently removes that listing locally; **Unhide all** in the scan panel restores them.
+- **Columns**: the scan panel's **Columns** selector switches between Auto and 2–6 items per row; the choice is remembered with the other settings.
 - **Etsy videos**: listings with a search-card video autoplay it muted and looped in the scan panel, pausing offscreen.
 - **Etsy variant inspector**: **Load variants** fetches each listing page and shows its selectable options with real prices (e.g. `Small $1.99`, `Medium $39.99`), flagging price spreads so "from $1.99" bait listings are obvious. Requests are cached, sequential (300 ms), and only run when clicked.
 - **Local product memory**: every ASIN seen on a search page or product page is stored locally with its title, first-seen timestamp, last-seen timestamp, first/last price, observed low/high, and a capped observation list. Cards flagged **New** / **Seen before**, plus **Lowest seen $X** in the scan panel and a **Hide seen** filter. Product pages (`/dp/…`) count as sightings too.

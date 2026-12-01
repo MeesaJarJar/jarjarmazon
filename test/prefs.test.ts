@@ -25,6 +25,7 @@ describe('prefs', () => {
     expect(DEFAULT_PREFS.showSponsored).toBe(false);
     expect(DEFAULT_PREFS.coupon).toBe(false);
     expect(DEFAULT_PREFS.pages).toBe('3');
+    expect(DEFAULT_PREFS.columns).toBe('auto');
   });
 
   test('round-trips every filter value', () => {
@@ -34,6 +35,7 @@ describe('prefs', () => {
       showSponsored: true,
       hideSeen: true,
       sort: 'price-asc',
+      columns: '4',
       priceMin: '10',
       priceMax: '50',
       brand: 'anker',
@@ -63,6 +65,7 @@ describe('prefs', () => {
       coupon: 'yes',
       showSponsored: 1,
       brand: 42,
+      columns: '99',
     });
 
     const loaded = loadPrefs(storage);
@@ -70,5 +73,6 @@ describe('prefs', () => {
     expect(loaded.showSponsored).toBe(false);
     expect(loaded.brand).toBe('');
     expect(loaded.pages).toBe('3');
+    expect(loaded.columns).toBe('auto');
   });
 });
