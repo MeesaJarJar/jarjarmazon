@@ -1,5 +1,10 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
-import { createPanel, renderHits, setPanelColumns } from '../src/content/panel';
+import {
+  createPanel,
+  renderHits,
+  setPanelColumns,
+  setPanelSummary,
+} from '../src/content/panel';
 import type { ProductHit } from '../src/content/scan-pages';
 
 const BASE_HIT: ProductHit = {
@@ -31,6 +36,41 @@ function mount() {
 }
 
 describe('renderHits', () => {
+  test('explains how many scanned products are shown and exposes filter chips', () => {
+    const panel = mount();
+    const remove = vi.fn();
+
+    setPanelSummary(panel, 1, 60, [
+      { label: 'Sponsored hidden', onRemove: remove },
+      { label: 'Seen hidden (52)', onRemove: () => undefined },
+    ]);
+
+    expect(panel.summary.hidden).toBe(false);
+    expect(panel.summaryText.textContent).toBe('Showing 1 of 60 scanned');
+    expect(panel.summaryChips.querySelectorAll('.jjm-results-chip')).toHaveLength(2);
+
+    panel.summaryChips
+      .querySelector<HTMLButtonElement>('.jjm-results-chip-remove')
+      ?.click();
+    expect(remove).toHaveBeenCalledTimes(1);
+  });
+
+  test('offers Clear filters in the empty state', () => {
+    const panel = mount();
+    const onClearFilters = vi.fn();
+
+    renderHits(panel, [], { onClearFilters });
+
+    expect(document.querySelector('.jjm-hits-empty-copy')?.textContent).toBe(
+      'No products match the active filters.',
+    );
+
+    document
+      .querySelector<HTMLButtonElement>('.jjm-hits-empty-clear')
+      ?.click();
+    expect(onClearFilters).toHaveBeenCalledTimes(1);
+  });
+
   test('applies the selected number of columns to the results grid', () => {
     const panel = mount();
 

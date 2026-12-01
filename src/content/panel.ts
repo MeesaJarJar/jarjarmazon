@@ -7,6 +7,10 @@ export const PANEL_ID = 'jjm-results';
 export interface PanelElements {
   root: HTMLElement;
   status: HTMLElement;
+  summary: HTMLElement;
+  summaryText: HTMLElement;
+  summaryChips: HTMLElement;
+  clearFilters: HTMLButtonElement;
   list: HTMLElement;
   clear: HTMLButtonElement;
   columns: HTMLSelectElement;
@@ -22,6 +26,10 @@ export function getPanel(doc: Document = document): PanelElements | null {
   }
 
   const status = root.querySelector<HTMLElement>('.jjm-results-status');
+  const summary = root.querySelector<HTMLElement>('.jjm-results-summary');
+  const summaryText = root.querySelector<HTMLElement>('.jjm-results-summary-text');
+  const summaryChips = root.querySelector<HTMLElement>('.jjm-results-chips');
+  const clearFilters = root.querySelector<HTMLButtonElement>('.jjm-results-clear-filters');
   const list = root.querySelector<HTMLElement>('.jjm-hits');
   const clear = root.querySelector<HTMLButtonElement>('.jjm-results-clear');
   const columns = root.querySelector<HTMLSelectElement>('.jjm-results-columns');
@@ -29,11 +37,36 @@ export function getPanel(doc: Document = document): PanelElements | null {
   const unhide = root.querySelector<HTMLButtonElement>('.jjm-results-unhide');
   const close = root.querySelector<HTMLButtonElement>('.jjm-results-close');
 
-  if (!status || !list || !clear || !columns || !variants || !unhide || !close) {
+  if (
+    !status ||
+    !summary ||
+    !summaryText ||
+    !summaryChips ||
+    !clearFilters ||
+    !list ||
+    !clear ||
+    !columns ||
+    !variants ||
+    !unhide ||
+    !close
+  ) {
     return null;
   }
 
-  return { root, status, list, clear, columns, variants, unhide, close };
+  return {
+    root,
+    status,
+    summary,
+    summaryText,
+    summaryChips,
+    clearFilters,
+    list,
+    clear,
+    columns,
+    variants,
+    unhide,
+    close,
+  };
 }
 
 export function createPanel(doc: Document = document): PanelElements {
@@ -80,6 +113,25 @@ export function createPanel(doc: Document = document): PanelElements {
   variants.type = 'button';
   variants.textContent = 'Load variants';
 
+  const summary = doc.createElement('div');
+  summary.className = 'jjm-results-summary';
+  summary.setAttribute('role', 'status');
+  summary.setAttribute('aria-live', 'polite');
+  summary.hidden = true;
+
+  const summaryText = doc.createElement('span');
+  summaryText.className = 'jjm-results-summary-text';
+
+  const summaryChips = doc.createElement('span');
+  summaryChips.className = 'jjm-results-chips';
+
+  const clearFilters = doc.createElement('button');
+  clearFilters.className = 'jjm-results-clear-filters';
+  clearFilters.type = 'button';
+  clearFilters.textContent = 'Clear filters';
+
+  summary.append(summaryText, summaryChips, clearFilters);
+
   const hide = doc.createElement('button');
   hide.className = 'jjm-results-unhide';
   hide.type = 'button';
@@ -96,9 +148,72 @@ export function createPanel(doc: Document = document): PanelElements {
   const list = doc.createElement('div');
   list.className = 'jjm-hits';
 
-  root.append(head, list);
+  root.append(head, summary, list);
 
-  return { root, status, list, clear, columns, variants, unhide: hide, close };
+  return {
+    root,
+    status,
+    summary,
+    summaryText,
+    summaryChips,
+    clearFilters,
+    list,
+    clear,
+    columns,
+    variants,
+    unhide: hide,
+    close,
+  };
+}
+
+export interface SummaryChip {
+  label: string;
+  onRemove: () => void;
+}
+
+export function setPanelSummary(
+  panel: PanelElements,
+  shown: number,
+  total: number,
+  chips: readonly SummaryChip[],
+): void {
+  if (total <= 0) {
+    panel.summary.hidden = true;
+    return;
+  }
+
+  const doc = panel.root.ownerDocument;
+  panel.summary.hidden = false;
+
+  const lead = doc.createTextNode('Showing ');
+  const shownEl = doc.createElement('strong');
+  shownEl.textContent = String(shown);
+  const middle = doc.createTextNode(' of ');
+  const totalEl = doc.createElement('strong');
+  totalEl.textContent = String(total);
+  const tail = doc.createTextNode(' scanned');
+  panel.summaryText.replaceChildren(lead, shownEl, middle, totalEl, tail);
+
+  panel.summaryChips.replaceChildren();
+  for (const chip of chips) {
+    const element = doc.createElement('span');
+    element.className = 'jjm-results-chip';
+
+    const label = doc.createElement('span');
+    label.textContent = chip.label;
+
+    const remove = doc.createElement('button');
+    remove.type = 'button';
+    remove.className = 'jjm-results-chip-remove';
+    remove.setAttribute('aria-label', `Remove ${chip.label} filter`);
+    remove.textContent = '×';
+    remove.addEventListener('click', chip.onRemove);
+
+    element.append(label, remove);
+    panel.summaryChips.append(element);
+  }
+
+  panel.clearFilters.hidden = chips.length === 0;
 }
 
 export function setPanelColumns(panel: PanelElements, value: ColumnChoice): void {
@@ -126,6 +241,8 @@ export interface RenderOptions {
   onHide?: (hit: ProductHit) => void;
   /** Opens the large product gallery for the clicked listing. */
   onOpenGallery?: (hit: ProductHit) => void;
+  /** Clears every active filter so the scanned products can reappear. */
+  onClearFilters?: () => void;
   /** Loads selectable variants and their prices for the listing. */
   loadVariants?: (hit: ProductHit) => Promise<VariantOption[]>;
 }
@@ -138,9 +255,25 @@ export function renderHits(
   panel.list.replaceChildren();
 
   if (hits.length === 0) {
-    const empty = panel.root.ownerDocument.createElement('p');
+    const doc = panel.root.ownerDocument;
+    const empty = doc.createElement('div');
     empty.className = 'jjm-hits-empty';
-    empty.textContent = 'No products matched the filters on the scanned pages.';
+
+    const copy = doc.createElement('p');
+    copy.className = 'jjm-hits-empty-copy';
+    copy.textContent = 'No products match the active filters.';
+
+    empty.append(copy);
+
+    if (options.onClearFilters) {
+      const clear = doc.createElement('button');
+      clear.type = 'button';
+      clear.className = 'jjm-hits-empty-clear';
+      clear.textContent = 'Clear filters';
+      clear.addEventListener('click', options.onClearFilters);
+      empty.append(clear);
+    }
+
     panel.list.append(empty);
     return;
   }

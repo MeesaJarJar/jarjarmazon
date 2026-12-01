@@ -117,12 +117,13 @@ describe('matchesFilters', () => {
     expect(matchesFilters(metrics, { ...emptyFilters(), brand: 'sabrent' })).toBe(false);
   });
 
-  test('title includes is a pipe-delimited OR list', () => {
+  test('title includes is a comma- or pipe-delimited OR list', () => {
     expect(matchesFilters(metrics, { ...emptyFilters(), titleIncludes: '6ft' })).toBe(true);
     expect(matchesFilters(metrics, { ...emptyFilters(), titleIncludes: 'hub|6ft' })).toBe(true);
+    expect(matchesFilters(metrics, { ...emptyFilters(), titleIncludes: 'hub, 6ft' })).toBe(true);
     expect(matchesFilters(metrics, { ...emptyFilters(), titleIncludes: 'hub|bass' })).toBe(false);
     expect(
-      matchesFilters(metrics, { ...emptyFilters(), titleIncludes: 'usb-c cable|6ft' }),
+      matchesFilters(metrics, { ...emptyFilters(), titleIncludes: 'usb-c cable, 6ft' }),
     ).toBe(true);
   });
 

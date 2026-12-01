@@ -80,6 +80,11 @@ test('JarJarMazon adapts to eBay search', async () => {
       waitUntil: 'domcontentloaded',
     });
     await expect(page.locator('#jjm-bar')).toBeVisible({ timeout: 20_000 });
+    await page
+      .locator('.jjm-more')
+      .evaluate((el) => {
+        (el as HTMLDetailsElement).open = true;
+      });
 
     const cards = page.locator(CARD_SELECTOR);
     const visibleCards = page.locator(`${CARD_SELECTOR}:visible`);
@@ -91,7 +96,7 @@ test('JarJarMazon adapts to eBay search', async () => {
     const hideSeen = page.locator('#jjm-hide-seen');
     const scanStatus = page.locator('.jjm-results-status');
 
-    await expect(page.locator('#jjm-bar')).toContainText('Has discount');
+    await expect(page.locator('#jjm-bar')).toContainText('Only discounted');
     await expect(page.locator('#jjm-count')).toHaveText('2 of 4 results have discounts');
     await expect(cards).toHaveCount(4);
 

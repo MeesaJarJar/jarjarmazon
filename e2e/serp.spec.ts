@@ -78,6 +78,11 @@ test('JarJarMazon filters, persists, and scans', async () => {
       waitUntil: 'domcontentloaded',
     });
     await expect(page.locator('#jjm-bar')).toBeVisible({ timeout: 20_000 });
+    await page
+      .locator('.jjm-more')
+      .evaluate((el) => {
+        (el as HTMLDetailsElement).open = true;
+      });
 
     const cards = page.locator(CARD_SELECTOR);
     const visibleCards = page.locator(`${CARD_SELECTOR}:visible`);
@@ -252,6 +257,11 @@ test('JarJarMazon filters, persists, and scans', async () => {
     await expect(visibleCards).toHaveCount(2);
     await page.reload({ waitUntil: 'domcontentloaded' });
     await expect(page.locator('#jjm-bar')).toBeVisible({ timeout: 20_000 });
+    await page
+      .locator('.jjm-more')
+      .evaluate((el) => {
+        (el as HTMLDetailsElement).open = true;
+      });
     await expect(page.locator('#jjm-brand')).toHaveValue('anker');
     await expect(page.locator('#jjm-show-sponsored')).toBeChecked();
     await expect(page.locator(`${CARD_SELECTOR}:visible`)).toHaveCount(2);

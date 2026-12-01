@@ -101,6 +101,11 @@ for (const store of STORES) {
       const page = context.pages()[0] ?? (await context.newPage());
       await page.goto(store.searchUrl, { waitUntil: 'domcontentloaded' });
       await expect(page.locator('#jjm-bar')).toBeVisible({ timeout: 20_000 });
+    await page
+      .locator('.jjm-more')
+      .evaluate((el) => {
+        (el as HTMLDetailsElement).open = true;
+      });
 
       const cards = page.locator(store.cardSelector);
       const visibleCards = page.locator(`${store.cardSelector}:visible`);
@@ -109,7 +114,7 @@ for (const store of STORES) {
       const minDiscount = page.locator('#jjm-min-discount');
       const scanStatus = page.locator('.jjm-results-status');
 
-      await expect(page.locator('#jjm-bar')).toContainText('Has discount');
+      await expect(page.locator('#jjm-bar')).toContainText('Only discounted');
       await expect(page.locator('#jjm-count')).toHaveText('2 of 4 results have discounts');
       await expect(cards).toHaveCount(4);
       await expect(visibleCards).toHaveCount(3);

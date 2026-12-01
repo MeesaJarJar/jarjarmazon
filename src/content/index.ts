@@ -37,6 +37,8 @@ import {
   setPanelColumns,
   setPanelOpen,
   setPanelStatus,
+  setPanelSummary,
+  type SummaryChip,
 } from './panel';
 import {
   DEFAULT_PREFS,
@@ -136,6 +138,12 @@ function start(): void {
       bar.pages.value.trim() !== DEFAULT_PREFS.pages,
     );
     bar.sort.classList.toggle('jjm-input--active', bar.sort.value !== 'default');
+
+    if (!scanAbort) {
+      const pages = clampPages(bar.pages.value);
+      bar.scan.textContent = `Scan ${pages} page${pages === 1 ? '' : 's'}`;
+      bar.scan.setAttribute('aria-label', `Scan ${pages} page${pages === 1 ? '' : 's'}`);
+    }
   }
 
   function applyState(bar: BarElements | null): void {
@@ -195,6 +203,169 @@ function start(): void {
       minDiscount: bar.minDiscount.value,
       pages: bar.pages.value,
     };
+  }
+
+  function commitBarFilters(bar: BarElements): void {
+    filterEnabled = bar.checkbox.checked;
+    showSponsored = bar.showSponsored.checked;
+    hideSeen = bar.hideSeen.checked;
+    sort = bar.sort.value as SortOption;
+    attrFilters = readAttributeFilters(bar);
+    applyState(bar);
+    applyAttributeFilters();
+    applySort();
+    refreshPanel();
+    savePrefs(readPrefs(bar));
+  }
+
+  function clearAllFilters(bar: BarElements): void {
+    bar.checkbox.checked = false;
+    bar.showSponsored.checked = true;
+    bar.hideSeen.checked = false;
+    bar.sort.value = 'default';
+
+    for (const input of [
+      bar.priceMin,
+      bar.priceMax,
+      bar.weightMin,
+      bar.weightMax,
+      bar.brand,
+      bar.hideSellers,
+      bar.title,
+      bar.exclude,
+      bar.minRatings,
+      bar.minStars,
+      bar.minDiscount,
+    ]) {
+      input.value = '';
+    }
+
+    commitBarFilters(bar);
+  }
+
+  function clearAllFiltersFromPanel(): void {
+    const bar = getBarElements(document);
+    if (bar) {
+      clearAllFilters(bar);
+    }
+  }
+
+  function activeFilterChips(bar: BarElements): SummaryChip[] {
+    const chips: SummaryChip[] = [];
+    const add = (label: string, clear: () => void): void => {
+      chips.push({
+        label,
+        onRemove: () => {
+          clear();
+          commitBarFilters(bar);
+        },
+      });
+    };
+
+    if (bar.checkbox.checked) {
+      add('Only discounted', () => {
+        bar.checkbox.checked = false;
+      });
+    }
+
+    if (!bar.showSponsored.checked) {
+      add('Sponsored hidden', () => {
+        bar.showSponsored.checked = true;
+      });
+    }
+
+    const priceMin = bar.priceMin.value.trim();
+    const priceMax = bar.priceMax.value.trim();
+    if (priceMin || priceMax) {
+      add(
+        priceMin && priceMax
+          ? `Price $${priceMin}–$${priceMax}`
+          : priceMin
+            ? `Price ≥ $${priceMin}`
+            : `Price ≤ $${priceMax}`,
+        () => {
+          bar.priceMin.value = '';
+          bar.priceMax.value = '';
+        },
+      );
+    }
+
+    const weightMin = bar.weightMin.value.trim();
+    const weightMax = bar.weightMax.value.trim();
+    if (weightMin || weightMax) {
+      add(
+        weightMin && weightMax
+          ? `Weight ${weightMin}–${weightMax} kg`
+          : weightMin
+            ? `Weight ≥ ${weightMin} kg`
+            : `Weight ≤ ${weightMax} kg`,
+        () => {
+          bar.weightMin.value = '';
+          bar.weightMax.value = '';
+        },
+      );
+    }
+
+    if (bar.brand.value.trim()) {
+      add(`Brand: ${bar.brand.value.trim()}`, () => {
+        bar.brand.value = '';
+      });
+    }
+
+    if (bar.hideSellers.value.trim()) {
+      add(`Sellers hidden: ${bar.hideSellers.value.trim()}`, () => {
+        bar.hideSellers.value = '';
+      });
+    }
+
+    if (bar.title.value.trim()) {
+      add(`Title: ${bar.title.value.trim()}`, () => {
+        bar.title.value = '';
+      });
+    }
+
+    if (bar.exclude.value.trim()) {
+      add(`Excluding: ${bar.exclude.value.trim()}`, () => {
+        bar.exclude.value = '';
+      });
+    }
+
+    if (bar.minRatings.value.trim()) {
+      add(`Min ${bar.minRatings.value.trim()} reviews`, () => {
+        bar.minRatings.value = '';
+      });
+    }
+
+    if (bar.minStars.value.trim()) {
+      add(`Min ${bar.minStars.value.trim()}★`, () => {
+        bar.minStars.value = '';
+      });
+    }
+
+    if (bar.minDiscount.value.trim()) {
+      add(`Min ${bar.minDiscount.value.trim()}% off`, () => {
+        bar.minDiscount.value = '';
+      });
+    }
+
+    if (bar.hideSeen.checked) {
+      const seen = lastRawHits.filter(
+        (hit) => seenAtStart.has(hit.asin) || scannedAsins.has(hit.asin),
+      ).length;
+      add(`Seen hidden (${seen})`, () => {
+        bar.hideSeen.checked = false;
+      });
+    }
+
+    return chips;
+  }
+
+  function updatePanelSummary(panel: PanelElements, shown: number, total: number): void {
+    const bar = getBarElements(document);
+    if (!bar) {
+      return;
+    }
+    setPanelSummary(panel, shown, total, activeFilterChips(bar));
   }
 
   function readAttributeFilters(bar: BarElements): AttributeFilterState {
@@ -379,6 +550,7 @@ function start(): void {
         getCachedGallery: (hit) => listingResults.get(galleryCacheKey(hit))?.gallery,
         onHide: hideItem,
         onOpenGallery: openProductGallery,
+        onClearFilters: clearAllFiltersFromPanel,
         loadVariants,
       });
     }
@@ -589,6 +761,7 @@ function start(): void {
           getCachedGallery: (hit) => listingResults.get(galleryCacheKey(hit))?.gallery,
           onHide: hideItem,
           onOpenGallery: openProductGallery,
+          onClearFilters: clearAllFiltersFromPanel,
           loadVariants,
         });
         setPanelStatus(
@@ -710,9 +883,11 @@ function start(): void {
       getCachedGallery: (hit) => listingResults.get(galleryCacheKey(hit))?.gallery,
       onHide: hideItem,
       onOpenGallery: openProductGallery,
+      onClearFilters: clearAllFiltersFromPanel,
       loadVariants,
     });
     setPanelStatus(panel, scanStatusText(filtered.length, lastPages, lastErrorCount));
+    updatePanelSummary(panel, filtered.length, lastRawHits.length);
   }
 
   function queueAttributeFilters(bar: BarElements): void {
@@ -747,6 +922,10 @@ function start(): void {
       columns = panel.columns.value as ColumnChoice;
       setPanelColumns(panel, columns);
       savePrefs(readPrefs(bar));
+    });
+
+    panel.clearFilters.addEventListener('click', () => {
+      clearAllFilters(bar);
     });
 
     panel.close.addEventListener('click', () => {
@@ -947,9 +1126,11 @@ function start(): void {
       getCachedGallery: (hit) => listingResults.get(galleryCacheKey(hit))?.gallery,
       onHide: hideItem,
       onOpenGallery: openProductGallery,
+      onClearFilters: clearAllFiltersFromPanel,
       loadVariants,
     });
     setPanelStatus(panel, `Scanning 0/${pages}…`);
+    panel.summary.hidden = true;
 
     attrFilters = readAttributeFilters(bar);
     applyAttributeFilters();
@@ -959,6 +1140,7 @@ function start(): void {
     scanAbort = new AbortController();
     bar.scan.textContent = 'Stop';
     bar.scan.setAttribute('aria-label', 'Stop scanning pages');
+    bar.scan.setAttribute('aria-busy', 'true');
 
     try {
       const result = await fetchScanPages({
@@ -991,9 +1173,11 @@ function start(): void {
         getCachedGallery: (hit) => listingResults.get(galleryCacheKey(hit))?.gallery,
         onHide: hideItem,
         onOpenGallery: openProductGallery,
+        onClearFilters: clearAllFiltersFromPanel,
         loadVariants,
       });
       setPanelStatus(panel, scanStatusText(result.hits.length, pages, result.errors.length));
+      updatePanelSummary(panel, result.hits.length, result.all.length);
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') {
         setPanelStatus(panel, 'Scan stopped');
@@ -1005,8 +1189,8 @@ function start(): void {
       }
     } finally {
       scanAbort = null;
-      bar.scan.textContent = 'Scan';
-      bar.scan.setAttribute('aria-label', 'Scan pages for coupons');
+      bar.scan.setAttribute('aria-busy', 'false');
+      syncActiveInputs(bar);
     }
   }
 

@@ -172,7 +172,7 @@ export function createBar(doc: Document = document, options: BarOptions = {}): B
   checkbox.type = 'checkbox';
 
   const labelText = doc.createElement('span');
-  labelText.textContent = options.couponLabel ?? 'Has coupon';
+  labelText.textContent = 'Only discounted';
 
   label.append(checkbox, labelText);
 
@@ -227,6 +227,7 @@ export function createBar(doc: Document = document, options: BarOptions = {}): B
   scan.id = 'jjm-scan';
   scan.className = 'jjm-scan';
   scan.type = 'button';
+  scan.setAttribute('aria-busy', 'false');
   scan.textContent = 'Scan';
 
   pager.append(pagesLabel, pages, scan);
@@ -235,23 +236,27 @@ export function createBar(doc: Document = document, options: BarOptions = {}): B
   reset.id = 'jjm-reset';
   reset.className = 'jjm-reset';
   reset.type = 'button';
-  reset.textContent = 'Reset';
+  reset.textContent = 'Reset filters';
 
   const row = doc.createElement('div');
   row.className = 'jjm-row';
-  row.append(brand, label, sponsoredLabel, darkLabel, count, pager, reset);
 
   const filters = doc.createElement('div');
   filters.className = 'jjm-filters';
 
-  const field = (caption: string, ...controls: HTMLElement[]): HTMLLabelElement => {
-    const wrapper = doc.createElement('label');
+  const field = (caption: string, ...controls: HTMLElement[]): HTMLDivElement => {
+    const wrapper = doc.createElement('div');
     wrapper.className = 'jjm-field';
 
     const text = doc.createElement('span');
+    text.className = 'jjm-label';
     text.textContent = caption;
 
-    wrapper.append(text, ...controls);
+    const controlWrap = doc.createElement('span');
+    controlWrap.className = 'jjm-controls';
+    controlWrap.append(...controls);
+
+    wrapper.append(text, controlWrap);
     return wrapper;
   };
 
@@ -286,14 +291,20 @@ export function createBar(doc: Document = document, options: BarOptions = {}): B
   dash.className = 'jjm-dash';
   dash.textContent = '–';
 
-  const brandInput = makeInput('jjm-brand', 'text', 'Any', 'jjm-brand-input');
+  const brandInput = makeInput('jjm-brand', 'text', 'e.g. Anker', 'jjm-brand-input');
   brandInput.autocomplete = 'off';
-  brandInput.setAttribute('aria-label', 'Brand contains');
+  brandInput.title = 'Brand or shop name';
+  brandInput.setAttribute('aria-label', 'Brand or shop name contains');
 
-  const sellersInput = makeInput('jjm-hide-sellers', 'text', 'shop1|shop2', 'jjm-sellers-input');
+  const sellersInput = makeInput(
+    'jjm-hide-sellers',
+    'text',
+    'e.g. MoonliDesigns',
+    'jjm-sellers-input',
+  );
   sellersInput.autocomplete = 'off';
-  sellersInput.title = 'Pipe-delimited seller/shop names to hide';
-  sellersInput.setAttribute('aria-label', 'Hide sellers by pipe-delimited shop names');
+  sellersInput.title = 'Separate shop names with commas';
+  sellersInput.setAttribute('aria-label', 'Hide sellers by comma-separated shop names');
 
   if (options.supportsSellers !== true) {
     sellersInput.disabled = true;
@@ -301,20 +312,30 @@ export function createBar(doc: Document = document, options: BarOptions = {}): B
     sellersInput.title = 'Seller filtering is available on Etsy for now';
   }
 
-  const titleInput = makeInput('jjm-title', 'text', 'a|b', 'jjm-title-input');
+  const titleInput = makeInput(
+    'jjm-title',
+    'text',
+    'e.g. geode, agate',
+    'jjm-title-input',
+  );
   titleInput.autocomplete = 'off';
-  titleInput.title = 'Pipe-delimited terms; matches any of them';
-  titleInput.setAttribute('aria-label', 'Title must include at least one pipe-delimited term');
+  titleInput.title = 'Separate terms with commas. Matches any term.';
+  titleInput.setAttribute('aria-label', 'Title must include at least one comma-separated term');
 
-  const excludeInput = makeInput('jjm-exclude', 'text', 'used|mini', 'jjm-exclude-input');
+  const excludeInput = makeInput(
+    'jjm-exclude',
+    'text',
+    'e.g. used, mini',
+    'jjm-exclude-input',
+  );
   excludeInput.autocomplete = 'off';
-  excludeInput.title = 'Pipe-delimited terms; excludes any match';
-  excludeInput.setAttribute('aria-label', 'Exclude pipe-delimited terms from the product title');
+  excludeInput.title = 'Separate terms with commas. Excludes any match.';
+  excludeInput.setAttribute('aria-label', 'Exclude comma-separated terms from the product title');
 
-  const minRatings = makeInput('jjm-min-ratings', 'number', '0');
-  minRatings.setAttribute('aria-label', 'Minimum number of ratings');
+  const minRatings = makeInput('jjm-min-ratings', 'number', 'e.g. 100');
+  minRatings.setAttribute('aria-label', 'Minimum number of reviews');
 
-  const minStars = makeInput('jjm-min-stars', 'number', '0', 'jjm-stars-input');
+  const minStars = makeInput('jjm-min-stars', 'number', 'e.g. 4.5', 'jjm-stars-input');
   minStars.max = '5';
   minStars.step = '0.1';
   minStars.setAttribute('aria-label', 'Minimum star rating');
@@ -327,7 +348,12 @@ export function createBar(doc: Document = document, options: BarOptions = {}): B
     }
   }
 
-  const minDiscount = makeInput('jjm-min-discount', 'number', '0', 'jjm-discount-input');
+  const minDiscount = makeInput(
+    'jjm-min-discount',
+    'number',
+    'e.g. 25',
+    'jjm-discount-input',
+  );
   minDiscount.max = '100';
   minDiscount.setAttribute('aria-label', 'Minimum discount percentage');
 
@@ -347,7 +373,7 @@ export function createBar(doc: Document = document, options: BarOptions = {}): B
   clearSeen.id = 'jjm-clear-seen';
   clearSeen.className = 'jjm-clear-seen';
   clearSeen.type = 'button';
-  clearSeen.textContent = 'Clear seen';
+  clearSeen.textContent = 'Clear seen history';
   clearSeen.title = 'Delete locally stored product history';
 
   const sort = doc.createElement('select');
@@ -373,27 +399,80 @@ export function createBar(doc: Document = document, options: BarOptions = {}): B
   const priceField = field('Price', priceMin, dash, priceMax);
   priceField.classList.add('jjm-field--range');
 
-  const weightField = field('Weight kg', weightMin, dash, weightMax);
+  const weightField = field('Weight (kg)', weightMin, dash, weightMax);
   weightField.classList.add('jjm-field--range');
 
+  const minStarsField = field('Min rating', minStars);
+  const minDiscountField = field('Min % off', minDiscount);
   const sortField = field('Sort', sort);
   sortField.classList.add('jjm-field--sort');
+
+  const brandField = field('Brand', brandInput);
+  const sellersField = field('Hide sellers', sellersInput);
+  const titleField = field('Title includes', titleInput);
+  const excludeField = field('Exclude', excludeInput);
+  const minRatingsField = field('Min reviews', minRatings);
+
+  const unavailable = (text: string): HTMLSpanElement => {
+    const note = doc.createElement('span');
+    note.className = 'jjm-field-note';
+    note.textContent = text;
+    return note;
+  };
+
+  if (options.supportsWeight !== true) {
+    for (const element of [weightMin, weightMax, dash]) {
+      element.hidden = true;
+    }
+    weightField.querySelector('.jjm-controls')?.append(unavailable('Not available here'));
+  }
+
+  if (options.supportsSellers !== true) {
+    sellersInput.hidden = true;
+    sellersField.querySelector('.jjm-controls')?.append(unavailable('Etsy only'));
+  }
+
+  if (options.supportsRatings === false) {
+    for (const element of [minRatings, minStars]) {
+      element.hidden = true;
+    }
+    minRatingsField.querySelector('.jjm-controls')?.append(unavailable('Not available here'));
+    minStarsField.querySelector('.jjm-controls')?.append(unavailable('Not available here'));
+  }
+
+  const more = doc.createElement('details');
+  more.className = 'jjm-more';
+
+  const moreSummary = doc.createElement('summary');
+  moreSummary.className = 'jjm-more-summary';
+  moreSummary.textContent = 'More filters';
+
+  const moreBody = doc.createElement('div');
+  moreBody.className = 'jjm-more-body';
+  moreBody.append(
+    brandField,
+    sellersField,
+    titleField,
+    excludeField,
+    minRatingsField,
+    sponsoredLabel,
+    hideSeenLabel,
+    clearSeen,
+  );
+
+  more.append(moreSummary, moreBody);
 
   filters.append(
     priceField,
     weightField,
-    field('Brand', brandInput),
-    field('Hide sellers', sellersInput),
-    field('Title includes', titleInput),
-    field('Exclude', excludeInput),
-    field('Min ratings', minRatings),
-    field('Min ★', minStars),
-    field('Min % off', minDiscount),
-    hideSeenLabel,
-    clearSeen,
+    label,
+    minDiscountField,
+    minStarsField,
     sortField,
+    more,
   );
 
+  row.append(brand, count, pager, reset, darkLabel);
   root.append(row, filters);
 
   return {

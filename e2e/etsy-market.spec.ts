@@ -69,6 +69,11 @@ test('JarJarMazon adapts to Etsy market pages', async () => {
       { waitUntil: 'domcontentloaded' },
     );
     await expect(page.locator('#jjm-bar')).toBeVisible({ timeout: 20_000 });
+    await page
+      .locator('.jjm-more')
+      .evaluate((el) => {
+        (el as HTMLDetailsElement).open = true;
+      });
 
     const cards = page.locator(CARD_SELECTOR);
     const visibleCards = page.locator(`${CARD_SELECTOR}:visible`);

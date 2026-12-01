@@ -77,12 +77,13 @@ export function parseCount(text: string): number | null {
 }
 
 /**
- * Pipe-delimited term list: "red|blue|mini". Terms keep their spaces, so
- * multi-word phrases work ("guitar strings|bass strings").
+ * Comma- or pipe-delimited term list: "red, blue, mini" or "red|blue|mini".
+ * Terms keep their spaces, so multi-word phrases work
+ * ("guitar strings, bass strings").
  */
 export function splitTerms(value: string): string[] {
   return value
-    .split('|')
+    .split(/[,|]/)
     .map((term) => term.trim().toLowerCase())
     .filter(Boolean);
 }

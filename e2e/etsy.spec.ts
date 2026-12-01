@@ -85,6 +85,11 @@ test('JarJarMazon adapts to Etsy search', async () => {
       waitUntil: 'domcontentloaded',
     });
     await expect(page.locator('#jjm-bar')).toBeVisible({ timeout: 20_000 });
+    await page
+      .locator('.jjm-more')
+      .evaluate((el) => {
+        (el as HTMLDetailsElement).open = true;
+      });
 
     const cards = page.locator(CARD_SELECTOR);
     const visibleCards = page.locator(`${CARD_SELECTOR}:visible`);
@@ -96,7 +101,7 @@ test('JarJarMazon adapts to Etsy search', async () => {
     const scanStatus = page.locator('.jjm-results-status');
 
     // Site-adapted UI: discount wording, ratings unavailable.
-    await expect(page.locator('#jjm-bar')).toContainText('Has discount');
+    await expect(page.locator('#jjm-bar')).toContainText('Only discounted');
     await expect(page.locator('#jjm-count')).toHaveText('3 of 6 results have discounts');
     await expect(page.locator('#jjm-min-ratings')).toBeDisabled();
     await expect(page.locator('#jjm-min-stars')).toBeDisabled();
@@ -262,9 +267,18 @@ test('JarJarMazon adapts to Etsy search', async () => {
     await minDiscount.fill('40');
     await expect(page.locator('.jjm-hit')).toHaveCount(1);
     await expect(scanStatus).toHaveText('1 page · 1 discounted product');
+    await expect(page.locator('.jjm-results-summary-text')).toHaveText(
+      'Showing 1 of 6 scanned',
+    );
+    await expect(
+      page.locator('.jjm-results-chip', { hasText: 'Min 40% off' }),
+    ).toHaveCount(1);
     await minDiscount.fill('');
     await expect(page.locator('.jjm-hit')).toHaveCount(3);
     await expect(scanStatus).toHaveText('1 page · 3 discounted products');
+    await expect(
+      page.locator('.jjm-results-chip', { hasText: 'Min 40% off' }),
+    ).toHaveCount(0);
 
     // Hide item persists across reloads and can be undone.
     await page.locator('.jjm-hit-hide').first().click();
