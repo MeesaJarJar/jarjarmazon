@@ -7,6 +7,7 @@ export interface Prefs {
   coupon: boolean;
   showSponsored: boolean;
   hideSeen: boolean;
+  darkMode: boolean;
   sort: SortOption;
   columns: ColumnChoice;
   priceMin: string;
@@ -37,6 +38,7 @@ export const DEFAULT_PREFS: Prefs = {
   coupon: false,
   showSponsored: false,
   hideSeen: false,
+  darkMode: false,
   sort: 'default',
   columns: 'auto',
   priceMin: '',
@@ -86,6 +88,7 @@ export function loadPrefs(storage: PrefStorage | undefined = storageOrUndefined(
       coupon: parsed.coupon === true,
       showSponsored: parsed.showSponsored === true,
       hideSeen: parsed.hideSeen === true,
+      darkMode: parsed.darkMode === true,
       sort: SORT_OPTIONS.has(parsed.sort as SortOption)
         ? (parsed.sort as SortOption)
         : DEFAULT_PREFS.sort,

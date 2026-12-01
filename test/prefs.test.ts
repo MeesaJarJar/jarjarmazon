@@ -26,6 +26,7 @@ describe('prefs', () => {
     expect(DEFAULT_PREFS.coupon).toBe(false);
     expect(DEFAULT_PREFS.pages).toBe('3');
     expect(DEFAULT_PREFS.columns).toBe('auto');
+    expect(DEFAULT_PREFS.darkMode).toBe(false);
   });
 
   test('round-trips every filter value', () => {
@@ -34,6 +35,7 @@ describe('prefs', () => {
       coupon: true,
       showSponsored: true,
       hideSeen: true,
+      darkMode: true,
       sort: 'price-asc',
       columns: '4',
       priceMin: '10',
@@ -66,6 +68,7 @@ describe('prefs', () => {
       showSponsored: 1,
       brand: 42,
       columns: '99',
+      darkMode: 'yes',
     });
 
     const loaded = loadPrefs(storage);
@@ -74,5 +77,6 @@ describe('prefs', () => {
     expect(loaded.brand).toBe('');
     expect(loaded.pages).toBe('3');
     expect(loaded.columns).toBe('auto');
+    expect(loaded.darkMode).toBe(false);
   });
 });

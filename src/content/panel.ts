@@ -124,6 +124,8 @@ export interface RenderOptions {
   getCachedGallery?: (hit: ProductHit) => string[] | undefined;
   /** Permanently hides the clicked listing. */
   onHide?: (hit: ProductHit) => void;
+  /** Opens the large product gallery for the clicked listing. */
+  onOpenGallery?: (hit: ProductHit) => void;
   /** Loads selectable variants and their prices for the listing. */
   loadVariants?: (hit: ProductHit) => Promise<VariantOption[]>;
 }
@@ -223,6 +225,26 @@ export function renderHits(
     link.href = hit.url;
     link.target = '_blank';
     link.rel = 'noreferrer noopener';
+
+    const canOpenGallery =
+      options.onOpenGallery !== undefined && Boolean(hit.image || hit.videoUrl);
+
+    if (canOpenGallery) {
+      link.classList.add('jjm-hit--openable');
+      link.addEventListener('click', (event) => {
+        if (
+          event.button !== 0 ||
+          event.metaKey ||
+          event.ctrlKey ||
+          event.shiftKey ||
+          event.altKey
+        ) {
+          return;
+        }
+        event.preventDefault();
+        options.onOpenGallery?.(hit);
+      });
+    }
 
     const media =
       hit.image || hit.videoUrl ? span('jjm-hit-media', '') : null;
@@ -351,6 +373,12 @@ export function renderHits(
 
     body.append(span('jjm-hit-page', `p${hit.page}`));
     link.append(body);
+
+    if (canOpenGallery && media) {
+      const expand = span('jjm-hit-expand', '⤢');
+      expand.setAttribute('aria-hidden', 'true');
+      media.append(expand);
+    }
 
     if ((hit.site === 'etsy' || hit.site === 'ebay') && hit.image) {
       const strip = span('jjm-hit-thumbs', '');

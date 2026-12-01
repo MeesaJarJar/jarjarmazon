@@ -3,10 +3,13 @@ import { parseVariants } from './sites/etsy';
 import {
   ATTRIBUTE_FILTER_CLASS,
   BAR_ID,
+  DARK_CLASS,
+  DARK_ETSY_CLASS,
   FILTER_CLASS,
   HIDE_SPONSORED_CLASS,
   type BarElements,
   createBar,
+  ensureBarStyles,
   getBarElements,
   updateBarCount,
 } from './bar';
@@ -23,6 +26,7 @@ import {
   type SortOption,
 } from './filters';
 import { HiddenItems } from './hidden';
+import { openLightbox } from './lightbox';
 import { ProductMemory } from './memory';
 import {
   PANEL_ID,
@@ -63,6 +67,14 @@ function start(): void {
   }
 
   const site: SiteAdapter = picked;
+  const initialPrefs = loadPrefs();
+
+  // Etsy dark mode follows the visitor across the whole site, including
+  // listing and account pages where the results bar is not mounted.
+  if (site.id === 'etsy' && initialPrefs.darkMode) {
+    ensureBarStyles(document);
+    document.documentElement.classList.add(DARK_CLASS, DARK_ETSY_CLASS);
+  }
 
   if (site.isProductPage(currentUrl) && !site.isBotCheck(document)) {
     site.recordProductVisit(memory);
@@ -73,8 +85,6 @@ function start(): void {
   if (!site.isSearchPage(currentUrl) || site.isBotCheck(document)) {
     return;
   }
-
-  const initialPrefs = loadPrefs();
   const seenAtStart = memory.snapshot();
   const recordedAsins = new Set<string>();
   const scannedAsins = new Set<string>();
@@ -86,6 +96,7 @@ function start(): void {
   let filterEnabled = initialPrefs.coupon;
   let showSponsored = initialPrefs.showSponsored;
   let hideSeen = initialPrefs.hideSeen;
+  let darkMode = initialPrefs.darkMode;
   let sort: SortOption = initialPrefs.sort;
   let columns: ColumnChoice = initialPrefs.columns;
   let attrFilters: AttributeFilterState = emptyFilters();
@@ -130,9 +141,15 @@ function start(): void {
   function applyState(bar: BarElements | null): void {
     document.documentElement.classList.toggle(FILTER_CLASS, filterEnabled);
     document.documentElement.classList.toggle(HIDE_SPONSORED_CLASS, !showSponsored);
+    document.documentElement.classList.toggle(DARK_CLASS, darkMode);
+    document.documentElement.classList.toggle(
+      DARK_ETSY_CLASS,
+      darkMode && site.id === 'etsy',
+    );
     if (bar) {
       bar.checkbox.checked = filterEnabled;
       bar.showSponsored.checked = showSponsored;
+      bar.darkMode.checked = darkMode;
       bar.hideSeen.checked = hideSeen;
       bar.sort.value = sort;
       syncActiveInputs(bar);
@@ -152,6 +169,7 @@ function start(): void {
     bar.minStars.value = prefs.minStars;
     bar.minDiscount.value = prefs.minDiscount;
     bar.hideSeen.checked = prefs.hideSeen;
+    bar.darkMode.checked = prefs.darkMode;
     bar.sort.value = prefs.sort;
     bar.pages.value = prefs.pages;
   }
@@ -161,6 +179,7 @@ function start(): void {
       coupon: bar.checkbox.checked,
       showSponsored: bar.showSponsored.checked,
       hideSeen: bar.hideSeen.checked,
+      darkMode: bar.darkMode.checked,
       sort: bar.sort.value as SortOption,
       columns,
       priceMin: bar.priceMin.value,
@@ -359,6 +378,7 @@ function start(): void {
         loadGallery,
         getCachedGallery: (hit) => listingResults.get(galleryCacheKey(hit))?.gallery,
         onHide: hideItem,
+        onOpenGallery: openProductGallery,
         loadVariants,
       });
     }
@@ -450,7 +470,7 @@ function start(): void {
             }
             seen.add(key);
             gallery.push(src);
-            if (gallery.length >= 6) {
+            if (gallery.length >= 12) {
               break;
             }
           }
@@ -471,7 +491,7 @@ function start(): void {
           }
           seen.add(key);
           gallery.push(src);
-          if (gallery.length >= 6) {
+          if (gallery.length >= 12) {
             break;
           }
         }
@@ -506,6 +526,30 @@ function start(): void {
       }
 
       return details.variants;
+    });
+  }
+
+  function openProductGallery(hit: ProductHit): void {
+    if (!hit.image && !hit.videoUrl) {
+      return;
+    }
+
+    const key = galleryCacheKey(hit);
+    const cached = listingResults.get(key)?.gallery;
+    const canFetchGallery = hit.site === 'etsy' || hit.site === 'ebay';
+    const images = [hit.image, ...(cached ?? [])].filter(
+      (url): url is string => typeof url === 'string' && url.length > 0,
+    );
+
+    openLightbox({
+      title: hit.title,
+      price: hit.price,
+      listPrice: hit.listPrice,
+      url: hit.url,
+      images,
+      videoUrl: hit.videoUrl,
+      moreImages:
+        canFetchGallery && cached === undefined ? loadGallery(hit) : undefined,
     });
   }
 
@@ -544,6 +588,7 @@ function start(): void {
           loadGallery,
           getCachedGallery: (hit) => listingResults.get(galleryCacheKey(hit))?.gallery,
           onHide: hideItem,
+          onOpenGallery: openProductGallery,
           loadVariants,
         });
         setPanelStatus(
@@ -664,6 +709,7 @@ function start(): void {
       loadGallery,
       getCachedGallery: (hit) => listingResults.get(galleryCacheKey(hit))?.gallery,
       onHide: hideItem,
+      onOpenGallery: openProductGallery,
       loadVariants,
     });
     setPanelStatus(panel, scanStatusText(filtered.length, lastPages, lastErrorCount));
@@ -760,6 +806,12 @@ function start(): void {
       showSponsored = bar.showSponsored.checked;
       applyState(bar);
       refreshPanel();
+      savePrefs(readPrefs(bar));
+    });
+
+    bar.darkMode.addEventListener('change', () => {
+      darkMode = bar.darkMode.checked;
+      applyState(bar);
       savePrefs(readPrefs(bar));
     });
 
@@ -894,6 +946,7 @@ function start(): void {
       loadGallery,
       getCachedGallery: (hit) => listingResults.get(galleryCacheKey(hit))?.gallery,
       onHide: hideItem,
+      onOpenGallery: openProductGallery,
       loadVariants,
     });
     setPanelStatus(panel, `Scanning 0/${pages}…`);
@@ -937,6 +990,7 @@ function start(): void {
         loadGallery,
         getCachedGallery: (hit) => listingResults.get(galleryCacheKey(hit))?.gallery,
         onHide: hideItem,
+        onOpenGallery: openProductGallery,
         loadVariants,
       });
       setPanelStatus(panel, scanStatusText(result.hits.length, pages, result.errors.length));

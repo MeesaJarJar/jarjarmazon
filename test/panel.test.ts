@@ -108,6 +108,35 @@ describe('renderHits', () => {
     expect(document.querySelector('.jjm-hit--amazon .jjm-hit-thumbs')).toBeNull();
   });
 
+  test('opens the large gallery from a card click, but not from Hide', () => {
+    const panel = mount();
+    const onOpenGallery = vi.fn();
+    const onHide = vi.fn();
+
+    renderHits(
+      panel,
+      [
+        {
+          ...BASE_HIT,
+          site: 'etsy',
+          image: 'https://i.etsystatic.com/1/r/il/aaaa/111/il_300x300.111_aaaa.jpg',
+        },
+      ],
+      { onOpenGallery, onHide },
+    );
+
+    const card = document.querySelector<HTMLAnchorElement>('.jjm-hit');
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
+    card?.dispatchEvent(click);
+
+    expect(click.defaultPrevented).toBe(true);
+    expect(onOpenGallery).toHaveBeenCalledTimes(1);
+
+    document.querySelector<HTMLElement>('.jjm-hit-hide')?.click();
+    expect(onHide).toHaveBeenCalledTimes(1);
+    expect(onOpenGallery).toHaveBeenCalledTimes(1);
+  });
+
   test('renders a hide control that reports the hit', () => {
     const panel = mount();
     const onHide = vi.fn();

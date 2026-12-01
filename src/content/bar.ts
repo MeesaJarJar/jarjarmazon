@@ -4,12 +4,15 @@ export const BAR_ID = 'jjm-bar';
 export const FILTER_CLASS = 'jjm-coupon-only';
 export const HIDE_SPONSORED_CLASS = 'jjm-hide-sponsored';
 export const ATTRIBUTE_FILTER_CLASS = 'jjm-attr-filter';
+export const DARK_CLASS = 'jjm-dark';
+export const DARK_ETSY_CLASS = 'jjm-dark-etsy';
 const STYLE_ID = 'jjm-styles';
 
 export interface BarElements {
   root: HTMLElement;
   checkbox: HTMLInputElement;
   showSponsored: HTMLInputElement;
+  darkMode: HTMLInputElement;
   count: HTMLElement;
   priceMin: HTMLInputElement;
   priceMax: HTMLInputElement;
@@ -52,6 +55,7 @@ export function getBarElements(doc: Document = document): BarElements | null {
 
   const checkbox = query<HTMLInputElement>('jjm-has-coupon');
   const showSponsored = query<HTMLInputElement>('jjm-show-sponsored');
+  const darkMode = query<HTMLInputElement>('jjm-dark');
   const count = query<HTMLElement>('jjm-count');
   const priceMin = query<HTMLInputElement>('jjm-price-min');
   const priceMax = query<HTMLInputElement>('jjm-price-max');
@@ -74,6 +78,7 @@ export function getBarElements(doc: Document = document): BarElements | null {
   if (
     !checkbox ||
     !showSponsored ||
+    !darkMode ||
     !count ||
     !priceMin ||
     !priceMax ||
@@ -100,6 +105,7 @@ export function getBarElements(doc: Document = document): BarElements | null {
     root,
     checkbox,
     showSponsored,
+    darkMode,
     count,
     priceMin,
     priceMax,
@@ -183,6 +189,18 @@ export function createBar(doc: Document = document, options: BarOptions = {}): B
 
   sponsoredLabel.append(showSponsored, sponsoredText);
 
+  const darkLabel = doc.createElement('label');
+  darkLabel.className = 'jjm-check';
+
+  const darkMode = doc.createElement('input');
+  darkMode.id = 'jjm-dark';
+  darkMode.type = 'checkbox';
+
+  const darkText = doc.createElement('span');
+  darkText.textContent = 'Dark mode';
+
+  darkLabel.append(darkMode, darkText);
+
   const count = doc.createElement('span');
   count.id = 'jjm-count';
   count.className = 'jjm-count';
@@ -221,7 +239,7 @@ export function createBar(doc: Document = document, options: BarOptions = {}): B
 
   const row = doc.createElement('div');
   row.className = 'jjm-row';
-  row.append(brand, label, sponsoredLabel, count, pager, reset);
+  row.append(brand, label, sponsoredLabel, darkLabel, count, pager, reset);
 
   const filters = doc.createElement('div');
   filters.className = 'jjm-filters';
@@ -370,6 +388,7 @@ export function createBar(doc: Document = document, options: BarOptions = {}): B
     root,
     checkbox,
     showSponsored,
+    darkMode,
     count,
     priceMin,
     priceMax,

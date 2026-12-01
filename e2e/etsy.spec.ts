@@ -10,6 +10,7 @@ const DIST_DIR = fileURLToPath(new URL('../dist', import.meta.url));
 const PROFILE_DIR = fileURLToPath(new URL('./.playwright-etsy-profile', import.meta.url));
 const ARTIFACTS_DIR = fileURLToPath(new URL('./artifacts', import.meta.url));
 const SCREENSHOT_PATH = join(ARTIFACTS_DIR, 'etsy-filter.png');
+const LIGHTBOX_SCREENSHOT_PATH = join(ARTIFACTS_DIR, 'etsy-lightbox.png');
 const SERP_HTML = readFileSync(new URL('./fixtures/etsy-serp.html', import.meta.url), 'utf8');
 const LISTING_HTML = readFileSync(
   new URL('./fixtures/etsy-listing.html', import.meta.url),
@@ -103,6 +104,28 @@ test('JarJarMazon adapts to Etsy search', async () => {
 
     await expect(cards).toHaveCount(6);
 
+    // Dark mode themes both Etsy and the scan panel, without touching photos.
+    const darkMode = page.locator('#jjm-dark');
+    await expect(darkMode).not.toBeChecked();
+    await darkMode.check();
+    await expect(page.locator('html')).toHaveClass(/jjm-dark-etsy/);
+    await expect
+      .poll(() => page.locator('body').evaluate((el) => getComputedStyle(el).backgroundColor))
+      .toBe('rgb(16, 16, 16)');
+    await expect
+      .poll(() =>
+        page.locator('#jjm-results').evaluate((el) => getComputedStyle(el).backgroundColor),
+      )
+      .toBe('rgb(27, 27, 27)');
+    await expect
+      .poll(() =>
+        page
+          .locator('[data-results-grid-container] img')
+          .first()
+          .evaluate((el) => getComputedStyle(el).filter),
+      )
+      .toBe('none');
+
     // Sponsored listings hidden by default.
     await expect(visibleCards).toHaveCount(5);
 
@@ -151,6 +174,14 @@ test('JarJarMazon adapts to Etsy search', async () => {
     await page.locator('#jjm-scan').click();
     await expect(scanStatus).toHaveText('1 page · 6 products', { timeout: 20_000 });
     await expect(page.locator('.jjm-hit-title').first()).toHaveText(/Mother of Pearl/);
+    await expect
+      .poll(() =>
+        page
+          .locator('.jjm-hit-title')
+          .first()
+          .evaluate((el) => getComputedStyle(el).color),
+      )
+      .toBe('rgb(240, 237, 233)');
 
     // Column choice controls the results grid and survives a reload.
     const columns = page.locator('.jjm-results-columns');
@@ -198,6 +229,35 @@ test('JarJarMazon adapts to Etsy search', async () => {
       )
       .toEqual({ autoplay: true, muted: true, loop: true });
 
+    // Clicking a card opens the full-resolution gallery; Escape and the X close it.
+    const galleryCard = page.locator('.jjm-hit--etsy').first();
+    const lightbox = page.locator('#jjm-lightbox');
+    await galleryCard.click();
+    await expect(lightbox).toBeVisible();
+    await expect(page.locator('.jjm-lightbox-thumb')).toHaveCount(5);
+    await expect(page.locator('.jjm-lightbox-counter')).toHaveText('1 / 5');
+    await page.locator('.jjm-lightbox-next').click();
+    await expect(page.locator('.jjm-lightbox-counter')).toHaveText('2 / 5');
+    await expect
+      .poll(() =>
+        page.locator('.jjm-lightbox-image').getAttribute('src'),
+      )
+      .toContain('il_1588xN');
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: LIGHTBOX_SCREENSHOT_PATH });
+    await page.keyboard.press('Escape');
+    await expect(lightbox).toHaveCount(0);
+
+    await galleryCard.click();
+    await expect(lightbox).toBeVisible();
+    await page.locator('.jjm-lightbox-close').click();
+    await expect(lightbox).toHaveCount(0);
+
+    await galleryCard.click();
+    await expect(lightbox).toBeVisible();
+    await lightbox.click({ position: { x: 4, y: 4 } });
+    await expect(lightbox).toHaveCount(0);
+
     // Changing a filter re-filters the existing scan without rescanning.
     await minDiscount.fill('40');
     await expect(page.locator('.jjm-hit')).toHaveCount(1);
@@ -212,6 +272,8 @@ test('JarJarMazon adapts to Etsy search', async () => {
 
     await page.reload({ waitUntil: 'domcontentloaded' });
     await expect(page.locator('#jjm-bar')).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator('#jjm-dark')).toBeChecked();
+    await expect(page.locator('html')).toHaveClass(/jjm-dark-etsy/);
     await page.locator('#jjm-scan').click();
     await expect(page.locator('.jjm-hit')).toHaveCount(2, { timeout: 20_000 });
     await expect(page.locator('.jjm-results-columns')).toHaveValue('3');
@@ -252,6 +314,20 @@ test('JarJarMazon adapts to Etsy search', async () => {
 
     await page.screenshot({ path: SCREENSHOT_PATH, fullPage: true });
     expect(existsSync(SCREENSHOT_PATH)).toBe(true);
+
+    await page.locator('#jjm-dark').uncheck();
+    await expect(page.locator('html')).not.toHaveClass(/jjm-dark-etsy/);
+
+    // Dark mode also follows the visitor to listing pages without mounting the bar.
+    await page.locator('#jjm-dark').check();
+    await page.goto('https://www.etsy.com/listing/1479222261/guitar-string-bracelets', {
+      waitUntil: 'domcontentloaded',
+    });
+    await expect(page.locator('#jjm-bar')).toHaveCount(0);
+    await expect(page.locator('html')).toHaveClass(/jjm-dark-etsy/);
+    await expect
+      .poll(() => page.locator('body').evaluate((el) => getComputedStyle(el).backgroundColor))
+      .toBe('rgb(16, 16, 16)');
   } finally {
     await context.close();
     rmSync(PROFILE_DIR, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
