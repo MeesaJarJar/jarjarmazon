@@ -26,7 +26,7 @@ describe('prefs', () => {
     expect(DEFAULT_PREFS.coupon).toBe(false);
     expect(DEFAULT_PREFS.pages).toBe('3');
     expect(DEFAULT_PREFS.columns).toBe('auto');
-    expect(DEFAULT_PREFS.darkMode).toBe(false);
+    expect(DEFAULT_PREFS.darkMode).toBe(true);
   });
 
   test('round-trips every filter value', () => {
@@ -77,6 +77,21 @@ describe('prefs', () => {
     expect(loaded.brand).toBe('');
     expect(loaded.pages).toBe('3');
     expect(loaded.columns).toBe('auto');
-    expect(loaded.darkMode).toBe(false);
+    expect(loaded.darkMode).toBe(true);
+  });
+
+  test('older saved prefs without darkMode migrate to dark', () => {
+    const storage = memoryStorage();
+    storage.values['jarjarmazon:prefs:v1'] = JSON.stringify({
+      coupon: false,
+      showSponsored: false,
+    });
+
+    const loaded = loadPrefs(storage);
+    expect(loaded.darkMode).toBe(true);
+    expect(loaded.showSponsored).toBe(false);
+
+    storage.values['jarjarmazon:prefs:v1'] = JSON.stringify({ darkMode: false });
+    expect(loadPrefs(storage).darkMode).toBe(false);
   });
 });

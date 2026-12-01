@@ -38,7 +38,7 @@ export const DEFAULT_PREFS: Prefs = {
   coupon: false,
   showSponsored: false,
   hideSeen: false,
-  darkMode: false,
+  darkMode: true,
   sort: 'default',
   columns: 'auto',
   priceMin: '',
@@ -88,7 +88,8 @@ export function loadPrefs(storage: PrefStorage | undefined = storageOrUndefined(
       coupon: parsed.coupon === true,
       showSponsored: parsed.showSponsored === true,
       hideSeen: parsed.hideSeen === true,
-      darkMode: parsed.darkMode === true,
+      darkMode:
+        typeof parsed.darkMode === 'boolean' ? parsed.darkMode : DEFAULT_PREFS.darkMode,
       sort: SORT_OPTIONS.has(parsed.sort as SortOption)
         ? (parsed.sort as SortOption)
         : DEFAULT_PREFS.sort,

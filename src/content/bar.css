@@ -55,10 +55,11 @@
 
 .jjm-field > span:first-child,
 .jjm-pages-label {
-  color: #9dabb8;
-  font-size: 10.5px;
-  font-weight: 700;
+  color: #d58f43;
+  font-size: 11px;
+  font-weight: 800;
   letter-spacing: 0.45px;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.35);
   text-transform: uppercase;
 }
 
