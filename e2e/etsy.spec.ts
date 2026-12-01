@@ -10,6 +10,7 @@ const DIST_DIR = fileURLToPath(new URL('../dist', import.meta.url));
 const PROFILE_DIR = fileURLToPath(new URL('./.playwright-etsy-profile', import.meta.url));
 const ARTIFACTS_DIR = fileURLToPath(new URL('./artifacts', import.meta.url));
 const SCREENSHOT_PATH = join(ARTIFACTS_DIR, 'etsy-filter.png');
+const LIGHT_SCREENSHOT_PATH = join(ARTIFACTS_DIR, 'etsy-light.png');
 const LIGHTBOX_SCREENSHOT_PATH = join(ARTIFACTS_DIR, 'etsy-lightbox.png');
 const SERP_HTML = readFileSync(new URL('./fixtures/etsy-serp.html', import.meta.url), 'utf8');
 const LISTING_HTML = readFileSync(
@@ -103,6 +104,8 @@ test('JarJarMazon adapts to Etsy search', async () => {
     await expect(page.locator('#jjm-weight-min')).toBeEnabled();
 
     await expect(cards).toHaveCount(6);
+
+    await page.screenshot({ path: LIGHT_SCREENSHOT_PATH });
 
     // Dark mode themes both Etsy and the scan panel, without touching photos.
     const darkMode = page.locator('#jjm-dark');

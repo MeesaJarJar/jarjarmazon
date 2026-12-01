@@ -266,10 +266,13 @@ export function createBar(doc: Document = document, options: BarOptions = {}): B
   const weightMin = makeInput('jjm-weight-min', 'number', 'Min', 'jjm-weight-input');
   weightMin.step = '0.1';
   weightMin.setAttribute('aria-label', 'Minimum weight in kilograms');
+  weightMin.title =
+    'Etsy only. Parsed from the listing title/card, e.g. 800g, 4.8kg, 2 lb 3 oz, or 800g–1.2kg.';
 
   const weightMax = makeInput('jjm-weight-max', 'number', 'Max', 'jjm-weight-input');
   weightMax.step = '0.1';
   weightMax.setAttribute('aria-label', 'Maximum weight in kilograms');
+  weightMax.title = weightMin.title;
 
   if (options.supportsWeight !== true) {
     for (const input of [weightMin, weightMax]) {
@@ -367,9 +370,18 @@ export function createBar(doc: Document = document, options: BarOptions = {}): B
     sort.append(option);
   }
 
+  const priceField = field('Price', priceMin, dash, priceMax);
+  priceField.classList.add('jjm-field--range');
+
+  const weightField = field('Weight kg', weightMin, dash, weightMax);
+  weightField.classList.add('jjm-field--range');
+
+  const sortField = field('Sort', sort);
+  sortField.classList.add('jjm-field--sort');
+
   filters.append(
-    field('Price', priceMin, dash, priceMax),
-    field('Weight kg', weightMin, dash, weightMax),
+    priceField,
+    weightField,
     field('Brand', brandInput),
     field('Hide sellers', sellersInput),
     field('Title includes', titleInput),
@@ -379,7 +391,7 @@ export function createBar(doc: Document = document, options: BarOptions = {}): B
     field('Min % off', minDiscount),
     hideSeenLabel,
     clearSeen,
-    field('Sort', sort),
+    sortField,
   );
 
   root.append(row, filters);
