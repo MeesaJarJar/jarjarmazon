@@ -199,6 +199,12 @@ export function renderHits(
     link.target = '_blank';
     link.rel = 'noreferrer noopener';
 
+    const media =
+      hit.image || hit.videoUrl ? span('jjm-hit-media', '') : null;
+    if (media) {
+      link.append(media);
+    }
+
     if (hit.image) {
       link.classList.add('jjm-hit--image');
       if (hit.site) {
@@ -208,7 +214,7 @@ export function renderHits(
       const bg = span('jjm-hit-bg', '');
       bg.setAttribute('aria-hidden', 'true');
       bg.style.backgroundImage = `url(${JSON.stringify(hit.image)})`;
-      link.append(bg);
+      media?.append(bg);
     }
 
     if (hit.videoUrl) {
@@ -230,7 +236,7 @@ export function renderHits(
       source.src = hit.videoUrl;
       source.type = 'video/mp4';
       video.append(source);
-      link.append(video);
+      media?.append(video);
     }
 
     const body = span('jjm-hit-body', '');
@@ -278,7 +284,7 @@ export function renderHits(
     if (hit.listPrice) {
       priceRow.append(span('jjm-hit-list', hit.listPrice));
     }
-    body.append(priceRow);
+    (media ?? body).append(priceRow);
 
     if (hit.coupon) {
       const coupon = span('jjm-hit-coupon', '');
@@ -318,12 +324,13 @@ export function renderHits(
       body.append(span('jjm-hit-prime', 'prime'));
     }
 
-    link.append(body, span('jjm-hit-page', `p${hit.page}`));
+    body.append(span('jjm-hit-page', `p${hit.page}`));
+    link.append(body);
 
     if ((hit.site === 'etsy' || hit.site === 'ebay') && hit.image) {
       const strip = span('jjm-hit-thumbs', '');
       strip.setAttribute('aria-hidden', 'true');
-      link.append(strip);
+      media?.append(strip);
 
       const cached = options.getCachedGallery?.(hit);
       if (cached) {

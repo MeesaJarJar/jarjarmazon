@@ -91,7 +91,7 @@ function ratingOf(card: HTMLElement): { rating: string; reviews: string } {
 
 function sponsoredOf(card: HTMLElement): boolean {
   const screenReader = [...card.querySelectorAll('.wt-screen-reader-only')].map((el) => textOf(el));
-  if (screenReader.some((text) => /^Ad from shop/i.test(text))) {
+  if (screenReader.some((text) => /^Ad from (?:shop|Etsy seller)\b/i.test(text))) {
     return true;
   }
   return /\bAd\s*[・·]\s*By\b/i.test(textOf(card));
@@ -145,7 +145,7 @@ function imageUrl(card: HTMLElement): string {
 
 function cardMetrics(card: HTMLElement) {
   const prices = pricesOf(card);
-  const title = textOf(card.querySelector('h3, [data-listing-title]'));
+  const title = textOf(card.querySelector('h3, h2, [data-listing-title]'));
   const shop = shopOf(card);
   const { rating, reviews } = ratingOf(card);
   const discount = discountOf(card, prices.price, prices.listPrice);
@@ -312,7 +312,12 @@ export const etsySite: SiteAdapter = {
   supportsWeight: true,
   supportsSellers: true,
 
-  isSearchPage: (url) => url.pathname === '/search' || url.pathname.startsWith('/search/'),
+  isSearchPage: (url) =>
+    url.pathname === '/search' ||
+    url.pathname.startsWith('/search/') ||
+    url.pathname.startsWith('/market/') ||
+    url.pathname.startsWith('/c/') ||
+    url.pathname.startsWith('/shop/'),
   isProductPage: (url) => /^\/listing\/\d+/.test(url.pathname),
   isBotCheck: (doc) =>
     /\b(captcha|just a moment|access denied|attention required)\b/i.test(doc.title) ||
@@ -321,7 +326,9 @@ export const etsySite: SiteAdapter = {
   observeRoot: () =>
     document.querySelector<HTMLElement>(
       '[data-search-results-region], [data-search-results], [data-search-results-container]',
-    ) ?? document.body,
+    ) ??
+    document.querySelector<HTMLElement>('#search-results')?.parentElement ??
+    document.body,
   cardSelector: CARD_SELECTOR,
   collectCards,
   scan,
@@ -329,7 +336,9 @@ export const etsySite: SiteAdapter = {
   cardId: (card) => card.getAttribute('data-listing-id') ?? '',
 
   sortUnits: () => {
-    const grid = document.querySelector<HTMLElement>('[data-results-grid-container]');
+    const grid =
+      document.querySelector<HTMLElement>('[data-results-grid-container]') ??
+      document.querySelector<HTMLElement>('#search-results');
     if (!grid) {
       return null;
     }

@@ -39,7 +39,7 @@ describe('renderHits', () => {
     expect(document.querySelector('.jjm-hit-coupon-price')?.textContent).toBe('$8.54');
   });
 
-  test('uses a validated image as a full-card background', () => {
+  test('puts the image in a media block and the title below it', () => {
     const panel = mount();
     renderHits(panel, [
       { ...BASE_HIT, image: 'https://m.media-amazon.com/images/I/example.jpg' },
@@ -49,10 +49,15 @@ describe('renderHits', () => {
     const cards = [...document.querySelectorAll<HTMLElement>('.jjm-hit')];
     expect(cards[0]?.classList.contains('jjm-hit--image')).toBe(true);
     expect(
-      cards[0]?.querySelector<HTMLElement>('.jjm-hit-bg')?.style.backgroundImage,
+      cards[0]?.querySelector<HTMLElement>('.jjm-hit-media .jjm-hit-bg')?.style
+        .backgroundImage,
     ).toContain('media-amazon.com');
+    expect(cards[0]?.querySelector('.jjm-hit-media .jjm-hit-title')).toBeNull();
+    expect(cards[0]?.querySelector('.jjm-hit-body .jjm-hit-title')).not.toBeNull();
+    expect(cards[0]?.querySelector('.jjm-hit-media .jjm-hit-price')).not.toBeNull();
     expect(cards[1]?.classList.contains('jjm-hit--image')).toBe(false);
     expect(cards[1]?.querySelector('.jjm-hit-bg')).toBeNull();
+    expect(cards[1]?.querySelector('.jjm-hit-body .jjm-hit-price')).not.toBeNull();
   });
 
   test('loads the hovered Etsy listing gallery on hover', async () => {

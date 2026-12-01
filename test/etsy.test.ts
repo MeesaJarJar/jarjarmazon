@@ -67,6 +67,35 @@ describe('etsy adapter', () => {
     expect(slot?.dataset.jjmCoupon).toBe('1');
   });
 
+  test('extracts market-page cards with h2 titles and "Etsy seller" ads', () => {
+    const hits = etsySite.extractHits(fixtureDocument('etsy-market.html'), 2);
+
+    expect(hits.map((hit) => hit.asin)).toEqual([
+      '4531247080',
+      '1693759400',
+      '710997496',
+      '4581752123',
+    ]);
+    expect(hits[0]).toMatchObject({
+      title: 'Gem Red Crocoite Crystals on Matrix',
+      price: '$168.99',
+      listPrice: '$259.99',
+      coupon: '35% off',
+      hasCoupon: true,
+      sponsored: true,
+      page: 2,
+    });
+    expect(hits[1]).toMatchObject({
+      title: 'MASSIVE Sugar Quartz Geodes (4.8kg)',
+      weightMinKg: 4.8,
+      weightMaxKg: 4.8,
+      coupon: '20% off',
+      sponsored: false,
+    });
+    expect(hits[2]?.hasCoupon).toBe(false);
+    expect(hits[2]?.title).toBe('White Silver Bracelet Guitar String');
+  });
+
   test('parses variant labels and prices from the PDP selects', () => {
     const variants = parseVariants(fixtureDocument('etsy-listing.html'));
 
@@ -79,7 +108,15 @@ describe('etsy adapter', () => {
 
   test('page helpers and site selection', () => {
     expect(etsySite.isSearchPage(new URL('https://www.etsy.com/search?q=guitar'))).toBe(true);
+    expect(
+      etsySite.isSearchPage(
+        new URL('https://www.etsy.com/market/realgar_crystals?ref=pagination&page=2'),
+      ),
+    ).toBe(true);
+    expect(etsySite.isSearchPage(new URL('https://www.etsy.com/c/crystals'))).toBe(true);
+    expect(etsySite.isSearchPage(new URL('https://www.etsy.com/shop/MoonliDesigns'))).toBe(true);
     expect(etsySite.isSearchPage(new URL('https://www.etsy.com/listing/1/x'))).toBe(false);
+    expect(etsySite.isSearchPage(new URL('https://www.etsy.com/favorites'))).toBe(false);
     expect(etsySite.isProductPage(new URL('https://www.etsy.com/listing/123456/guitar'))).toBe(
       true,
     );

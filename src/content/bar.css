@@ -389,7 +389,7 @@
 .jjm-hit-hide {
   position: absolute;
   top: 6px;
-  left: 6px;
+  right: 6px;
   z-index: 5;
   padding: 1px 7px;
   border: 1px solid rgba(255, 255, 255, 0.65);
@@ -430,14 +430,14 @@
   box-shadow: 0 2px 8px rgba(15, 17, 17, 0.08);
 }
 
-.jjm-hit--image {
-  min-height: 340px;
-  justify-content: flex-end;
-  background-color: #131a22;
-}
-
-.jjm-hit--image .jjm-hit-body {
-  margin-top: auto;
+.jjm-hit-media {
+  position: relative;
+  display: block;
+  flex: none;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  overflow: hidden;
+  background: #131a22;
 }
 
 .jjm-hit-bg {
@@ -469,22 +469,14 @@
   z-index: 2;
 }
 
-.jjm-hit--image .jjm-hit-body {
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
-}
-
-.jjm-hit-page {
-  z-index: 4;
-}
-
 .jjm-hit-thumbs {
   position: absolute;
-  right: 8px;
   bottom: 8px;
   left: 8px;
   z-index: 3;
-  display: flex;
-  gap: 6px;
+  display: grid;
+  grid-template-columns: repeat(3, 44px);
+  gap: 5px;
   opacity: 0;
   transform: translateY(6px);
   transition:
@@ -494,8 +486,8 @@
 }
 
 .jjm-hit-thumb {
-  width: 48px;
-  height: 48px;
+  width: 44px;
+  height: 44px;
   border: 1px solid rgba(255, 255, 255, 0.75);
   border-radius: 4px;
   background-position: center;
@@ -503,23 +495,10 @@
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
 }
 
-/* Etsy/eBay preview: zoom the cover image, fade the copy, reveal gallery. */
-.jjm-hit--etsy .jjm-hit-body,
-.jjm-hit--ebay .jjm-hit-body {
-  transition:
-    opacity 0.25s ease,
-    padding-bottom 0.25s ease;
-}
-
+/* Etsy/eBay preview: zoom the cover image and reveal the gallery. */
 .jjm-hit--etsy:hover .jjm-hit-bg,
 .jjm-hit--ebay:hover .jjm-hit-bg {
   transform: scale(1.08);
-}
-
-.jjm-hit--etsy:hover .jjm-hit-body,
-.jjm-hit--ebay:hover .jjm-hit-body {
-  padding-bottom: 68px;
-  opacity: 0.5;
 }
 
 .jjm-hit--etsy:hover .jjm-hit-thumbs,
@@ -528,56 +507,17 @@
   transform: none;
 }
 
-.jjm-hit--image .jjm-hit-title {
-  color: #ffffff;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
-}
-
-.jjm-hit--image .jjm-hit-bought {
-  color: #e8e8e8;
-}
-
-.jjm-hit--image .jjm-hit-price {
-  color: #ffffff;
-}
-
-.jjm-hit--image .jjm-hit-list {
-  color: #d5d9d9;
-}
-
-.jjm-hit--image .jjm-hit-delivery {
-  color: #f2f2f2;
-}
-
-.jjm-hit--image .jjm-hit-prime {
-  color: #7fd4ff;
-}
-
-.jjm-hit--image .jjm-hit-lowest {
-  color: #9ff0d0;
-}
-
-.jjm-hit--image .jjm-hit-page {
-  background: rgba(15, 17, 17, 0.68);
-  color: #ffffff;
-}
-
-.jjm-hit--image .jjm-hit-status.is-seen {
-  background: rgba(255, 255, 255, 0.88);
-  color: #565959;
-}
-
 .jjm-hit-body {
   display: flex;
   flex-direction: column;
   gap: 4px;
   padding: 10px;
+  background: #ffffff;
 }
 
 .jjm-hit-title {
   display: -webkit-box;
   overflow: hidden;
-  padding-right: 26px;
   color: #0f1111;
   font-size: 14px;
   line-height: 1.35;
@@ -625,6 +565,39 @@
   color: #565959;
   font-size: 12px;
   text-decoration: line-through;
+}
+
+/* Price rides on the media block, so give it a hard black outline. */
+.jjm-hit-media .jjm-hit-price-row {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 3;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-width: calc(100% - 56px);
+  margin: 0;
+  padding: 2px 8px 3px;
+  border-radius: 4px;
+  background: rgba(15, 17, 17, 0.55);
+  backdrop-filter: blur(2px);
+}
+
+.jjm-hit-media .jjm-hit-price {
+  color: #ffffff;
+  font-weight: 700;
+  -webkit-text-stroke: 3px #000000;
+  paint-order: stroke fill;
+  text-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.9),
+    0 0 4px rgba(0, 0, 0, 0.9);
+}
+
+.jjm-hit-media .jjm-hit-list {
+  color: #e8e8e8;
+  font-weight: 600;
+  -webkit-text-stroke: 2px #000000;
+  paint-order: stroke fill;
 }
 
 .jjm-hit-coupon {
@@ -695,7 +668,7 @@
 
 .jjm-hit-variants--spread {
   padding: 3px 0;
-  border-top: 1px dashed rgba(255, 255, 255, 0.3);
+  border-top: 1px dashed #d5d9d9;
 }
 
 .jjm-hit-variant-header {
@@ -726,21 +699,6 @@
   font-size: 11px;
 }
 
-.jjm-hit--image .jjm-hit-variant-header,
-.jjm-hit--image .jjm-hit-variant-more {
-  color: #e8e8e8;
-}
-
-.jjm-hit--image .jjm-hit-variant {
-  border-color: rgba(255, 255, 255, 0.45);
-  background: rgba(15, 17, 17, 0.66);
-  color: #ffffff;
-}
-
-.jjm-hit--image .jjm-hit-weight {
-  color: #e8e8e8;
-}
-
 .jjm-hit-prime {
   color: #00a8e1;
   font-size: 12px;
@@ -748,12 +706,10 @@
 }
 
 .jjm-hit-page {
-  position: absolute;
-  top: 6px;
-  right: 6px;
+  align-self: flex-start;
   padding: 0 5px;
   border-radius: 3px;
-  background: rgba(255, 255, 255, 0.9);
+  background: #f0f2f2;
   color: #565959;
   font-size: 11px;
   line-height: 18px;

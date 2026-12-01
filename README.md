@@ -1,6 +1,6 @@
 # JarJarMazon
 
-JarJarMazon is a Manifest V3 Chrome extension for **Amazon, Etsy, eBay, Walmart, Target and Micro Center** search-results pages. The same bar, filters, local memory, sorting, and multi-page scan run on every site through a site adapter.
+JarJarMazon is a Manifest V3 Chrome extension for **Amazon, Etsy, eBay, Walmart, Target and Micro Center** search-results and listing pages. The same bar, filters, local memory, sorting, and multi-page scan run on every site through a site adapter.
 
 | Site | Deal filter | Brand filter | Ratings | Pagination |
 |---|---|---|---|---|
@@ -10,6 +10,8 @@ JarJarMazon is a Manifest V3 Chrome extension for **Amazon, Etsy, eBay, Walmart,
 | Walmart | **Has discount** (Price / Price Now / Was) | Title | Yes | `page` |
 | Target | **Has discount** (sale vs. `reg $`) | Title | Yes | `Nao` (24/page) |
 | Micro Center | **Has discount** (Was / Save) | Title | Yes (Bazaarvoice) | `page` |
+
+On Etsy, the same bar also runs on **market** (`/market/...`), **category** (`/c/...`), and **shop** (`/shop/...`) listing pages, not just `/search`. Market cards use `h2` titles and the `#search-results` grid, both handled by the Etsy adapter.
 
 Price, title includes, exclude, sponsored, sort, seen memory, hover galleries (Etsy/eBay) and multi-page scans work across all six sites. Walmart and Target may return bot checks on fetched scan pages; filtering the rendered page still works and scan errors are reported per page. On `https://www.amazon.com/s?...` it adds a compact, Amazon-inspired bar above the results with:
 

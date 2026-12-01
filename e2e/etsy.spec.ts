@@ -204,18 +204,28 @@ test('JarJarMazon adapts to Etsy search', async () => {
     await page.locator('#jjm-scan').click();
     await expect(page.locator('.jjm-hit')).toHaveCount(3, { timeout: 20_000 });
 
-    // Hover preview: zoomed image, faded copy, other-listing thumbnails.
+    // Layout: media on top, copy below, outlined price over the media.
     const firstCard = page.locator('.jjm-hit--etsy').first();
+    await expect(firstCard.locator('.jjm-hit-media .jjm-hit-bg')).toHaveCount(1);
+    await expect(firstCard.locator('.jjm-hit-media .jjm-hit-price')).toHaveCount(1);
+    await expect(firstCard.locator('.jjm-hit-body .jjm-hit-title')).toHaveCount(1);
+    await expect(firstCard.locator('.jjm-hit-media .jjm-hit-title')).toHaveCount(0);
+    expect(
+      await firstCard
+        .locator('.jjm-hit-media .jjm-hit-price')
+        .evaluate((el) => getComputedStyle(el).webkitTextStrokeWidth),
+    ).toBe('3px');
+
+    const mediaBox = await firstCard.locator('.jjm-hit-media').boundingBox();
+    const bodyBox = await firstCard.locator('.jjm-hit-body').boundingBox();
+    expect(mediaBox).not.toBeNull();
+    expect(bodyBox).not.toBeNull();
+    expect(bodyBox!.y).toBeGreaterThanOrEqual(mediaBox!.y + mediaBox!.height - 1);
+
+    // Hover preview: zoomed image and other-listing thumbnails.
     await expect(firstCard.locator('.jjm-hit-thumb')).toHaveCount(0);
     await firstCard.hover();
     await expect(firstCard.locator('.jjm-hit-thumb')).toHaveCount(3);
-    await expect
-      .poll(() =>
-        firstCard
-          .locator('.jjm-hit-body')
-          .evaluate((el) => getComputedStyle(el).opacity),
-      )
-      .toBe('0.5');
     await expect
       .poll(() =>
         firstCard
