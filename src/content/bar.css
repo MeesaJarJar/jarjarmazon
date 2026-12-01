@@ -1960,7 +1960,7 @@ html.jjm-dark #jjm-results .jjm-hits-empty {
 #jjm-bar .jjm-scan {
   background: #f5a524;
   border-color: #dfa03b;
-  color: #1a1204;
+  color: #173b8f;
   font-size: 13px;
   font-weight: 700;
   letter-spacing: 0.15px;
@@ -1970,6 +1970,7 @@ html.jjm-dark #jjm-results .jjm-hits-empty {
 
 #jjm-bar .jjm-scan:hover {
   background: #ffb43a;
+  color: #0f2f73;
   filter: none;
   transform: none;
   box-shadow: 0 4px 12px rgba(245, 165, 36, 0.25);
