@@ -59,11 +59,11 @@ describe('prefs', () => {
 
   test('falls back to defaults on corrupt or hostile data', () => {
     const storage = memoryStorage();
-    storage.values['jarjarmazon:prefs:v1'] = '{not json';
+    storage.values['jarjarmazon:prefs:v2'] = '{not json';
 
     expect(loadPrefs(storage)).toEqual(DEFAULT_PREFS);
 
-    storage.values['jarjarmazon:prefs:v1'] = JSON.stringify({
+    storage.values['jarjarmazon:prefs:v2'] = JSON.stringify({
       coupon: 'yes',
       showSponsored: 1,
       brand: 42,
@@ -80,18 +80,21 @@ describe('prefs', () => {
     expect(loaded.darkMode).toBe(true);
   });
 
-  test('older saved prefs without darkMode migrate to dark', () => {
+  test('legacy prefs migrate to dark while preserving filters', () => {
     const storage = memoryStorage();
     storage.values['jarjarmazon:prefs:v1'] = JSON.stringify({
-      coupon: false,
+      coupon: true,
       showSponsored: false,
+      darkMode: false,
     });
 
     const loaded = loadPrefs(storage);
     expect(loaded.darkMode).toBe(true);
+    expect(loaded.coupon).toBe(true);
     expect(loaded.showSponsored).toBe(false);
 
-    storage.values['jarjarmazon:prefs:v1'] = JSON.stringify({ darkMode: false });
+    // Once the visitor toggles it in v2, an explicit off choice is honored.
+    storage.values['jarjarmazon:prefs:v2'] = JSON.stringify({ darkMode: false });
     expect(loadPrefs(storage).darkMode).toBe(false);
   });
 });

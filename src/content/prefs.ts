@@ -60,7 +60,8 @@ export interface PrefStorage {
   setItem(key: string, value: string): void;
 }
 
-const KEY = 'jarjarmazon:prefs:v1';
+const KEY = 'jarjarmazon:prefs:v2';
+const LEGACY_KEY = 'jarjarmazon:prefs:v1';
 const MAX_TEXT = 120;
 
 function text(value: unknown, fallback = ''): string {
@@ -77,7 +78,14 @@ function storageOrUndefined(): PrefStorage | undefined {
 
 export function loadPrefs(storage: PrefStorage | undefined = storageOrUndefined()): Prefs {
   try {
-    const raw = storage?.getItem(KEY);
+    let raw = storage?.getItem(KEY) ?? null;
+    let legacy = false;
+
+    if (!raw) {
+      raw = storage?.getItem(LEGACY_KEY) ?? null;
+      legacy = raw !== null;
+    }
+
     if (!raw) {
       return { ...DEFAULT_PREFS };
     }
@@ -88,8 +96,13 @@ export function loadPrefs(storage: PrefStorage | undefined = storageOrUndefined(
       coupon: parsed.coupon === true,
       showSponsored: parsed.showSponsored === true,
       hideSeen: parsed.hideSeen === true,
-      darkMode:
-        typeof parsed.darkMode === 'boolean' ? parsed.darkMode : DEFAULT_PREFS.darkMode,
+      // v1 shipped before dark mode existed as a default: reset it once on
+      // migration, then honor the visitor's saved toggle in v2.
+      darkMode: legacy
+        ? DEFAULT_PREFS.darkMode
+        : typeof parsed.darkMode === 'boolean'
+          ? parsed.darkMode
+          : DEFAULT_PREFS.darkMode,
       sort: SORT_OPTIONS.has(parsed.sort as SortOption)
         ? (parsed.sort as SortOption)
         : DEFAULT_PREFS.sort,
