@@ -114,7 +114,7 @@ for (const store of STORES) {
       const minDiscount = page.locator('#jjm-min-discount');
       const scanStatus = page.locator('.jjm-results-status');
 
-      await expect(page.locator('#jjm-bar')).toContainText('Only discounted');
+      await expect(page.locator('#jjm-bar')).toContainText('On sale');
       await expect(page.locator('#jjm-count')).toHaveText('2 of 4 results have discounts');
       await expect(cards).toHaveCount(4);
       await expect(visibleCards).toHaveCount(3);

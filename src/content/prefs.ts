@@ -5,6 +5,7 @@ export type ColumnChoice = (typeof COLUMN_CHOICES)[number];
 
 export interface Prefs {
   coupon: boolean;
+  onSale: boolean;
   showSponsored: boolean;
   hideSeen: boolean;
   darkMode: boolean;
@@ -36,6 +37,7 @@ const COLUMN_OPTIONS = new Set<string>(COLUMN_CHOICES);
 
 export const DEFAULT_PREFS: Prefs = {
   coupon: false,
+  onSale: false,
   showSponsored: false,
   hideSeen: false,
   darkMode: true,
@@ -94,6 +96,7 @@ export function loadPrefs(storage: PrefStorage | undefined = storageOrUndefined(
 
     return {
       coupon: parsed.coupon === true,
+      onSale: parsed.onSale === true,
       showSponsored: parsed.showSponsored === true,
       hideSeen: parsed.hideSeen === true,
       // v1 shipped before dark mode existed as a default: reset it once on

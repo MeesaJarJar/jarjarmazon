@@ -101,7 +101,7 @@ test('JarJarMazon adapts to Etsy search', async () => {
     const scanStatus = page.locator('.jjm-results-status');
 
     // Site-adapted UI: discount wording, ratings unavailable.
-    await expect(page.locator('#jjm-bar')).toContainText('Only discounted');
+    await expect(page.locator('#jjm-bar')).toContainText('On sale');
     await expect(page.locator('#jjm-count')).toHaveText('3 of 6 results have discounts');
     await expect(page.locator('#jjm-min-ratings')).toBeDisabled();
     await expect(page.locator('#jjm-min-stars')).toBeDisabled();

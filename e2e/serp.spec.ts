@@ -87,6 +87,7 @@ test('JarJarMazon filters, persists, and scans', async () => {
     const cards = page.locator(CARD_SELECTOR);
     const visibleCards = page.locator(`${CARD_SELECTOR}:visible`);
     const couponCheckbox = page.locator('#jjm-has-coupon');
+    const onSale = page.locator('#jjm-on-sale');
     const showSponsored = page.locator('#jjm-show-sponsored');
     const hideSeen = page.locator('#jjm-hide-seen');
     const sortSelect = page.locator('#jjm-sort');
@@ -95,6 +96,8 @@ test('JarJarMazon filters, persists, and scans', async () => {
     const brands = page.locator('#jjm-fixture-brands');
     const wideAd = page.locator('#jjm-fixture-wide-ad');
     const sponsoredCard = page.locator(`${CARD_SELECTOR}[data-asin="B0JJMCOUP03"]`);
+    const saleCard = page.locator(`${CARD_SELECTOR}[data-asin="B0JJMCOUP01"]`);
+    const plainCard = page.locator(`${CARD_SELECTOR}[data-asin="B0JJMPLAIN1"]`);
     const brandFilter = page.locator('#jjm-brand');
     const titleFilter = page.locator('#jjm-title');
     const excludeFilter = page.locator('#jjm-exclude');
@@ -111,11 +114,20 @@ test('JarJarMazon filters, persists, and scans', async () => {
     await expect(page.locator('#jjm-weight-min')).toBeDisabled();
     await expect(page.locator('#jjm-hide-sellers')).toBeDisabled();
     await expect(counter).toHaveText('3 of 9 results have coupons');
+    await expect(page.locator('#jjm-bar')).toContainText('Has coupon');
+    await expect(onSale).toBeVisible();
     await expect(visibleCards).toHaveCount(6);
     await expect(sponsoredCard).toBeHidden();
     await expect(brands).toBeHidden();
     await expect(wideAd).toBeHidden();
     await expect(carousel).toBeHidden();
+
+    // Amazon distinguishes coupons from ordinary sale prices.
+    await onSale.check();
+    await expect(saleCard).toBeVisible();
+    await expect(plainCard).toBeHidden();
+    await onSale.uncheck();
+    await expect(plainCard).toBeVisible();
 
     // Coupon filter with sponsored still off.
     await couponCheckbox.check();
@@ -327,6 +339,15 @@ test('JarJarMazon filters, persists, and scans', async () => {
     await page.screenshot({ path: SCREENSHOT_PATH, fullPage: true });
 
     expect(existsSync(SCREENSHOT_PATH)).toBe(true);
+
+    // A sale-only scan excludes the non-sale cards.
+    await page.locator('#jjm-reset').click();
+    await page.locator('#jjm-pages').fill('1');
+    await onSale.check();
+    await page.locator('#jjm-scan').click();
+    await expect(scanStatus).toHaveText('1 page · 1 sale product', { timeout: 20_000 });
+    await expect(page.locator('.jjm-hit')).toHaveCount(1);
+    await expect(page.locator('.jjm-hit-title').first()).toHaveText(/Anker USB-C/);
   } finally {
     await context.close();
     rmSync(PROFILE_DIR, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });

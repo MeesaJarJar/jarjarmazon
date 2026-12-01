@@ -2,6 +2,7 @@ import barCss from './bar.css?inline';
 
 export const BAR_ID = 'jjm-bar';
 export const FILTER_CLASS = 'jjm-coupon-only';
+export const SALE_CLASS = 'jjm-sale-only';
 export const HIDE_SPONSORED_CLASS = 'jjm-hide-sponsored';
 export const ATTRIBUTE_FILTER_CLASS = 'jjm-attr-filter';
 export const DARK_CLASS = 'jjm-dark';
@@ -11,6 +12,7 @@ const STYLE_ID = 'jjm-styles';
 export interface BarElements {
   root: HTMLElement;
   checkbox: HTMLInputElement;
+  onSale: HTMLInputElement;
   showSponsored: HTMLInputElement;
   darkMode: HTMLInputElement;
   count: HTMLElement;
@@ -54,6 +56,7 @@ export function getBarElements(doc: Document = document): BarElements | null {
     root.querySelector<T>(`#${id}`);
 
   const checkbox = query<HTMLInputElement>('jjm-has-coupon');
+  const onSale = query<HTMLInputElement>('jjm-on-sale');
   const showSponsored = query<HTMLInputElement>('jjm-show-sponsored');
   const darkMode = query<HTMLInputElement>('jjm-dark');
   const count = query<HTMLElement>('jjm-count');
@@ -77,6 +80,7 @@ export function getBarElements(doc: Document = document): BarElements | null {
 
   if (
     !checkbox ||
+    !onSale ||
     !showSponsored ||
     !darkMode ||
     !count ||
@@ -104,6 +108,7 @@ export function getBarElements(doc: Document = document): BarElements | null {
   return {
     root,
     checkbox,
+    onSale,
     showSponsored,
     darkMode,
     count,
@@ -129,6 +134,7 @@ export function getBarElements(doc: Document = document): BarElements | null {
 
 export interface BarOptions {
   couponLabel?: string;
+  showSaleFilter?: boolean;
   supportsRatings?: boolean;
   supportsWeight?: boolean;
   supportsSellers?: boolean;
@@ -172,9 +178,22 @@ export function createBar(doc: Document = document, options: BarOptions = {}): B
   checkbox.type = 'checkbox';
 
   const labelText = doc.createElement('span');
-  labelText.textContent = 'Only discounted';
+  labelText.textContent = options.couponLabel ?? 'On sale';
 
   label.append(checkbox, labelText);
+
+  const saleLabel = doc.createElement('label');
+  saleLabel.className = 'jjm-check';
+  saleLabel.hidden = options.showSaleFilter !== true;
+
+  const onSale = doc.createElement('input');
+  onSale.id = 'jjm-on-sale';
+  onSale.type = 'checkbox';
+
+  const saleText = doc.createElement('span');
+  saleText.textContent = 'On sale';
+
+  saleLabel.append(onSale, saleText);
 
   const sponsoredLabel = doc.createElement('label');
   sponsoredLabel.className = 'jjm-check';
@@ -466,6 +485,7 @@ export function createBar(doc: Document = document, options: BarOptions = {}): B
     priceField,
     weightField,
     label,
+    saleLabel,
     minDiscountField,
     minStarsField,
     sortField,
@@ -478,6 +498,7 @@ export function createBar(doc: Document = document, options: BarOptions = {}): B
   return {
     root,
     checkbox,
+    onSale,
     showSponsored,
     darkMode,
     count,

@@ -7,6 +7,7 @@ import {
   DARK_ETSY_CLASS,
   FILTER_CLASS,
   HIDE_SPONSORED_CLASS,
+  SALE_CLASS,
   type BarElements,
   createBar,
   ensureBarStyles,
@@ -96,6 +97,7 @@ function start(): void {
   let lastErrorCount = 0;
   let variantsBusy = false;
   let filterEnabled = initialPrefs.coupon;
+  let saleOnly = initialPrefs.onSale;
   let showSponsored = initialPrefs.showSponsored;
   let hideSeen = initialPrefs.hideSeen;
   let darkMode = initialPrefs.darkMode;
@@ -148,6 +150,10 @@ function start(): void {
 
   function applyState(bar: BarElements | null): void {
     document.documentElement.classList.toggle(FILTER_CLASS, filterEnabled);
+    document.documentElement.classList.toggle(
+      SALE_CLASS,
+      site.id === 'amazon' && saleOnly,
+    );
     document.documentElement.classList.toggle(HIDE_SPONSORED_CLASS, !showSponsored);
     document.documentElement.classList.toggle(DARK_CLASS, darkMode);
     document.documentElement.classList.toggle(
@@ -156,6 +162,7 @@ function start(): void {
     );
     if (bar) {
       bar.checkbox.checked = filterEnabled;
+      bar.onSale.checked = saleOnly;
       bar.showSponsored.checked = showSponsored;
       bar.darkMode.checked = darkMode;
       bar.hideSeen.checked = hideSeen;
@@ -176,6 +183,7 @@ function start(): void {
     bar.minRatings.value = prefs.minRatings;
     bar.minStars.value = prefs.minStars;
     bar.minDiscount.value = prefs.minDiscount;
+    bar.onSale.checked = prefs.onSale;
     bar.hideSeen.checked = prefs.hideSeen;
     bar.darkMode.checked = prefs.darkMode;
     bar.sort.value = prefs.sort;
@@ -185,6 +193,7 @@ function start(): void {
   function readPrefs(bar: BarElements): Prefs {
     return {
       coupon: bar.checkbox.checked,
+      onSale: bar.onSale.checked,
       showSponsored: bar.showSponsored.checked,
       hideSeen: bar.hideSeen.checked,
       darkMode: bar.darkMode.checked,
@@ -220,6 +229,7 @@ function start(): void {
 
   function clearAllFilters(bar: BarElements): void {
     bar.checkbox.checked = false;
+    bar.onSale.checked = false;
     bar.showSponsored.checked = true;
     bar.hideSeen.checked = false;
     bar.sort.value = 'default';
@@ -263,8 +273,14 @@ function start(): void {
     };
 
     if (bar.checkbox.checked) {
-      add('Only discounted', () => {
+      add(site.id === 'amazon' ? 'Has coupon' : 'On sale', () => {
         bar.checkbox.checked = false;
+      });
+    }
+
+    if (site.id === 'amazon' && bar.onSale.checked) {
+      add('On sale', () => {
+        bar.onSale.checked = false;
       });
     }
 
@@ -407,8 +423,12 @@ function start(): void {
       const asin = site.cardId(card);
       const seen = seenAtStart.has(asin);
       const isHidden = hidden.has(asin);
+      const price = numberOrNull(card.dataset.jjmPrice);
+      const list = numberOrNull(card.dataset.jjmList);
+      const onSale = price !== null && list !== null && list > price;
       card.dataset.jjmSeen = seen ? '1' : '0';
       card.dataset.jjmHidden = isHidden ? '1' : '0';
+      card.dataset.jjmSale = onSale ? '1' : '0';
 
       const hiddenByAttrs =
         active &&
@@ -435,6 +455,7 @@ function start(): void {
       const slot = site.slotOf(card);
       if (slot) {
         slot.dataset.jjmHide = hide ? '1' : '0';
+        slot.dataset.jjmSale = onSale ? '1' : '0';
       }
     }
   }
@@ -797,6 +818,7 @@ function start(): void {
   function buildHitPredicate(bar: BarElements): (hit: ProductHit) => boolean {
     const filterState = readAttributeFilters(bar);
     const requireCoupon = bar.checkbox.checked;
+    const requireSale = site.id === 'amazon' && bar.onSale.checked;
     const includeSponsored = bar.showSponsored.checked;
     const hideSeenNow = bar.hideSeen.checked;
 
@@ -806,6 +828,13 @@ function start(): void {
       }
       if (requireCoupon && !hit.hasCoupon) {
         return false;
+      }
+      if (requireSale) {
+        const price = hit.priceValue ?? parsePrice(hit.price);
+        const list = parsePrice(hit.listPrice);
+        if (price === null || list === null || list <= price) {
+          return false;
+        }
       }
       if (!includeSponsored && hit.sponsored) {
         return false;
@@ -839,7 +868,14 @@ function start(): void {
     };
   }
 
-  function dealWords(count: number, requireCoupon: boolean): string {
+  function dealWords(
+    count: number,
+    requireCoupon: boolean,
+    requireSale = false,
+  ): string {
+    if (requireSale && !requireCoupon) {
+      return count === 1 ? 'sale product' : 'sale products';
+    }
     if (requireCoupon) {
       if (site.id !== 'amazon') {
         return count === 1 ? 'discounted product' : 'discounted products';
@@ -852,9 +888,11 @@ function start(): void {
   function scanStatusText(count: number, pages: number, errors: number): string {
     const pageWord = pages === 1 ? 'page' : 'pages';
     const errorNote = errors ? ` · ${errors} page error${errors === 1 ? '' : 's'}` : '';
-    const requireCoupon = getBarElements(document)?.checkbox.checked ?? false;
+    const bar = getBarElements(document);
+    const requireCoupon = bar?.checkbox.checked ?? false;
+    const requireSale = site.id === 'amazon' && (bar?.onSale.checked ?? false);
 
-    return `${pages} ${pageWord} · ${count} ${dealWords(count, requireCoupon)}${errorNote}`;
+    return `${pages} ${pageWord} · ${count} ${dealWords(count, requireCoupon, requireSale)}${errorNote}`;
   }
 
   /**
@@ -981,6 +1019,13 @@ function start(): void {
       savePrefs(readPrefs(bar));
     });
 
+    bar.onSale.addEventListener('change', () => {
+      saleOnly = bar.onSale.checked;
+      applyState(bar);
+      refreshPanel();
+      savePrefs(readPrefs(bar));
+    });
+
     bar.showSponsored.addEventListener('change', () => {
       showSponsored = bar.showSponsored.checked;
       applyState(bar);
@@ -1051,6 +1096,7 @@ function start(): void {
 
     bar.reset.addEventListener('click', () => {
       filterEnabled = false;
+      saleOnly = false;
       showSponsored = false;
       hideSeen = false;
       sort = 'default';
@@ -1087,7 +1133,8 @@ function start(): void {
 
     if (!bar) {
       bar = createBar(document, {
-        couponLabel: site.couponLabel,
+        couponLabel: site.id === 'amazon' ? 'Has coupon' : 'On sale',
+        showSaleFilter: site.id === 'amazon',
         supportsRatings: site.supportsRatings,
         supportsWeight: site.supportsWeight === true,
         supportsSellers: site.supportsSellers === true,

@@ -24,6 +24,7 @@ describe('prefs', () => {
     expect(loadPrefs(memoryStorage())).toEqual(DEFAULT_PREFS);
     expect(DEFAULT_PREFS.showSponsored).toBe(false);
     expect(DEFAULT_PREFS.coupon).toBe(false);
+    expect(DEFAULT_PREFS.onSale).toBe(false);
     expect(DEFAULT_PREFS.pages).toBe('3');
     expect(DEFAULT_PREFS.columns).toBe('auto');
     expect(DEFAULT_PREFS.darkMode).toBe(true);
@@ -33,6 +34,7 @@ describe('prefs', () => {
     const storage = memoryStorage();
     const prefs: Prefs = {
       coupon: true,
+      onSale: true,
       showSponsored: true,
       hideSeen: true,
       darkMode: true,

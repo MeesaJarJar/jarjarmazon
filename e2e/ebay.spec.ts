@@ -96,7 +96,7 @@ test('JarJarMazon adapts to eBay search', async () => {
     const hideSeen = page.locator('#jjm-hide-seen');
     const scanStatus = page.locator('.jjm-results-status');
 
-    await expect(page.locator('#jjm-bar')).toContainText('Only discounted');
+    await expect(page.locator('#jjm-bar')).toContainText('On sale');
     await expect(page.locator('#jjm-count')).toHaveText('2 of 4 results have discounts');
     await expect(cards).toHaveCount(4);
 

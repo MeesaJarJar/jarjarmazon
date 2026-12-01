@@ -4,18 +4,18 @@ JarJarMazon is a Manifest V3 Chrome extension for **Amazon, Etsy, eBay, Walmart,
 
 | Site | Deal filter | Brand filter | Ratings | Pagination |
 |---|---|---|---|---|
-| Amazon | **Has coupon** (coupon price/percentage) | Brand line + title | Yes | `page` |
-| Etsy | **Only discounted** (sale / "% off") | Shop name | Disabled (not on cards) | `page` |
-| eBay | **Only discounted** ("Was $X" / "% off") | Seller + title | Yes | `_pgn` |
-| Walmart | **Only discounted** (Price / Price Now / Was) | Title | Yes | `page` |
-| Target | **Only discounted** (sale vs. `reg $`) | Title | Yes | `Nao` (24/page) |
-| Micro Center | **Only discounted** (Was / Save) | Title | Yes (Bazaarvoice) | `page` |
+| Amazon | **Has coupon** and **On sale** (separate filters) | Brand line + title | Yes | `page` |
+| Etsy | **On sale** (sale / "% off") | Shop name | Disabled (not on cards) | `page` |
+| eBay | **On sale** ("Was $X" / "% off") | Seller + title | Yes | `_pgn` |
+| Walmart | **On sale** (Price / Price Now / Was) | Title | Yes | `page` |
+| Target | **On sale** (sale vs. `reg $`) | Title | Yes | `Nao` (24/page) |
+| Micro Center | **On sale** (Was / Save) | Title | Yes (Bazaarvoice) | `page` |
 
 On Etsy, the same bar also runs on **market** (`/market/...`), **category** (`/c/...`), and **shop** (`/shop/...`) listing pages, not just `/search`. Market cards use `h2` titles and the `#search-results` grid, both handled by the Etsy adapter.
 
 Price, title includes, exclude, sponsored, sort, seen memory, hover galleries (Etsy/eBay) and multi-page scans work across all six sites. Walmart and Target may return bot checks on fetched scan pages; filtering the rendered page still works and scan errors are reported per page. On `https://www.amazon.com/s?...` it adds a compact, Amazon-inspired bar above the results with:
 
-- An **Only discounted** checkbox that hides every result card without a deal.
+- An **On sale** checkbox that hides every result card without a deal. Amazon additionally gets a separate **Has coupon** checkbox, because coupon offers and ordinary sale prices are different signals.
 - A **Show sponsored** checkbox, **off by default**, so sponsored products, brand strips, wide ad units, and fully sponsored carousels are hidden unless you opt in.
 - Post-filters for **price range**, **weight range (kg)**, **brand text**, **title includes**, **exclude words**, **minimum ratings count**, **minimum star rating**, and **minimum % off**. Weight extraction is currently enabled on Etsy only (disabled elsewhere with `n/a`), covering `4800g`, `4.8kg`, `2 lb 3 oz`, `400–600g`, `800g–1.2kg`, and `1,200g`. Ranges match when they overlap the requested window, so `800g–1.2kg` passes a `≥1kg` filter. Items whose weight cannot be determined are excluded while the filter is active. The discount percentage is coupon-adjusted (effective price vs. the original/list price), so it matches the `25% off`-style badges shown on cards. Title includes and Exclude take comma- or pipe-delimited lists (`red, blue, mini`): includes matches any term, exclude rejects any term, and terms keep their spaces. They apply instantly to the loaded page and are honored by multi-page scans. A card missing the required datum (no price, no rating) is excluded while that filter is active.
 - **Effective-price sorting**: price filters and sort options use the coupon-adjusted price where Amazon exposes one ("Coupon price $X", "Save 10% with coupon", "$5 off coupon"), not just the sticker price. Sort by price (both directions), biggest discount, or top rated.
@@ -30,7 +30,7 @@ Price, title includes, exclude, sponsored, sort, seen memory, hover galleries (E
 - **Persistent settings**: every filter, the sort option and the page count are saved in the page origin's `localStorage` and restored on the next visit. Nothing leaves the browser and no storage permission is requested.
 - A live count such as `3 of 7 results have coupons`.
 - **Filter feedback**: the scan panel explains `Showing 1 of 60 scanned`, shows removable chips for every active filter, and offers **Clear filters**. When nothing matches, the empty state has the same action.
-- **Progressive controls**: Price, Weight, Only discounted, Min rating and Sort stay visible; brand, seller, text, review and seen controls live under **More filters**.
+- **Progressive controls**: Price, Weight, On sale (plus Has coupon on Amazon), Min % off, Min rating and Sort stay visible; brand, seller, text, review and seen controls live under **More filters**.
 - A **Pages** field and **Scan** button that walk N result pages and list every product matching the active filters in a results panel (`Process X pages deep`).
 - A **Reset** button that clears every filter and returns to the defaults (sponsored off, 3 pages). **Clear seen** in the bar and **Clear history** in the scan panel both delete the local product memory; badges flip from *Seen before* to *New* immediately.
 
@@ -119,7 +119,7 @@ A visible browser window opens briefly during the test because Chromium extensio
 4. Select `D:\repos\jarjarmazon\dist`.
 5. Open an Amazon search-results page such as `https://www.amazon.com/s?k=usb+cable`.
 
-The JarJarMazon bar appears at the top of the results area. Check **Only discounted** to hide cards without a detected deal and use **Reset filters** to return to defaults.
+The JarJarMazon bar appears at the top of the results area. Check **On sale** to hide cards without a detected deal, or **Has coupon** on Amazon for coupon-only results, and use **Reset filters** to return to defaults.
 
 ## Design and permissions
 

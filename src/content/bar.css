@@ -270,7 +270,7 @@
 }
 
 #jjm-bar .jjm-stars-input {
-  width: 70px;
+  width: 90px;
 }
 
 #jjm-bar .jjm-discount-input {
@@ -1376,6 +1376,10 @@ html.jjm-coupon-only [data-jjm-empty-widget] {
   display: none !important;
 }
 
+html.jjm-sale-only [data-jjm-sale="0"] {
+  display: none !important;
+}
+
 /* ------------------------------------------------------------------ */
 /* Dark mode: Etsy site                                                */
 /* ------------------------------------------------------------------ */
@@ -1943,6 +1947,32 @@ html.jjm-dark #jjm-results .jjm-hits-empty-clear {
 
 html.jjm-dark #jjm-results .jjm-hits-empty {
   color: #aaa49d !important;
+}
+
+#jjm-bar .jjm-check[hidden] {
+  display: none !important;
+}
+
+#jjm-bar .jjm-more-body .jjm-clear-seen {
+  align-self: flex-end;
+}
+
+#jjm-bar .jjm-scan {
+  background: #f5a524;
+  border-color: #dfa03b;
+  color: #1a1204;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.15px;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.24);
+}
+
+#jjm-bar .jjm-scan:hover {
+  background: #ffb43a;
+  filter: none;
+  transform: none;
+  box-shadow: 0 4px 12px rgba(245, 165, 36, 0.25);
 }
 
 @media (max-width: 900px) {
