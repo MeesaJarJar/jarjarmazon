@@ -3,6 +3,8 @@ import type { ProductHit, ScanProgress, ScanResult, SiteAdapter } from './types'
 export type { ProductHit };
 
 export const MAX_PAGES = 20;
+/** Keep remote page fetches polite: at least 3 seconds apart. */
+export const PAGE_FETCH_DELAY_MS = 3000;
 
 export interface ScanOptions {
   site: SiteAdapter;
@@ -48,7 +50,7 @@ export async function fetchScanPages(options: ScanOptions): Promise<ScanResult> 
   const site = options.site;
   const total = Math.min(Math.max(1, Math.floor(options.pages)), MAX_PAGES);
   const fetchImpl = options.fetchImpl ?? fetch;
-  const delayMs = options.delayMs ?? 650;
+  const delayMs = options.delayMs ?? PAGE_FETCH_DELAY_MS;
   const hits = new Map<string, ProductHit>();
   const all = new Map<string, ProductHit>();
   const errors: string[] = [];

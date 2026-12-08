@@ -153,7 +153,7 @@ A debounced `MutationObserver` on `#search` (falling back to `body`) rescans for
 
 ### Multi-page scan
 
-`Pages` accepts 1–10. **Scan** reuses the rendered page 1, then fetches `&page=2..N` sequentially (650 ms apart), parses each response off-DOM, keeps every product accepted by the current filters (Has coupon, Show sponsored, price, brand, min ratings, min stars), dedupes by ASIN, and renders Amazon-style cards in the panel: image, rating and review count, "bought in past month", current and struck list price, coupon badge, delivery line, Prime marker, and page badge. Images are restricted to https Amazon media hosts; everything else is inserted with `textContent`, never HTML from the fetched page. Bot-check responses are reported rather than parsed. **Stop** cancels an in-flight scan.
+`Pages` accepts 1-10. **Scan** reuses the rendered page 1, then fetches `&page=2..N` sequentially (3 seconds apart), parses each response off-DOM, keeps every product accepted by the current filters (Has coupon, Show sponsored, price, brand, min ratings, min stars), dedupes by ASIN, and renders Amazon-style cards in the panel: image, rating and review count, "bought in past month", current and struck list price, coupon badge, delivery line, Prime marker, and page badge. Images are restricted to https Amazon media hosts; everything else is inserted with `textContent`, never HTML from the fetched page. Bot-check responses are reported rather than parsed. **Stop** cancels an in-flight scan.
 
 ## Development
 

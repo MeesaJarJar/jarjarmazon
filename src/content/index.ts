@@ -48,7 +48,11 @@ import {
   type ColumnChoice,
   type Prefs,
 } from './prefs';
-import { fetchScanPages, type ProductHit } from './scan-pages';
+import {
+  fetchScanPages,
+  PAGE_FETCH_DELAY_MS,
+  type ProductHit,
+} from './scan-pages';
 import type { SiteAdapter, VariantOption } from './types';
 
 const SCAN_DEBOUNCE_MS = 150;
@@ -1196,6 +1200,7 @@ function start(): void {
         pages,
         doc: document,
         includeHit,
+        delayMs: PAGE_FETCH_DELAY_MS,
         signal: scanAbort.signal,
         onProgress: ({ done, total, hits }) => {
           setPanelStatus(
